@@ -5,7 +5,9 @@
 ```
 
 ```{warning}
-For new work, use v1:
+For new work, use the v1 objectives and the
+[corrected Euler solver](source:containers/power_electronics_v1.PUBLICATION.md).
+The v1 Python class is available via
 `from engibench.problems.power_electronics.v1 import PowerElectronics`.
 The plain `engibench.problems.power_electronics` import and problem registry
 still select v0 for compatibility. v0 has historical objective directions and
@@ -117,9 +119,15 @@ package or an ngspice 44.2 build for another architecture may give different
 results. See [ngspice bug #622](https://sourceforge.net/p/ngspice/bugs/622/)
 for a reported AArch64/x86_64 discrepancy on another circuit.
 
+For new transient simulations on Euler, use the separate corrected image
+and launcher in the [runtime record](source:containers/power_electronics_v1.PUBLICATION.md).
+It applies a fix for missed switch transitions in the runtime used to produce
+the published v1.0.0 labels. The launcher takes a generated netlist and returns
+raw measurements and v1 objectives as JSON.
+
 ### Reproducing the v1 dataset
 
-The canonical v1 dataset backend is ngspice 44.2 in a provenance-frozen Linux
+The backend that produced v1.0.0 is ngspice 44.2 in a provenance-frozen Linux
 x86_64 Apptainer image. Dataset generation rejects a different ngspice version,
 operating system, CPU architecture, simulator checksum, or container checksum
 unless the caller explicitly selects the noncanonical development override.
