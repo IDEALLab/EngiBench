@@ -41,6 +41,69 @@ The dataset only contains conditions and optimal designs (no objective).
 #### Creation Method
 The creation method for the dataset is specified in the reference paper.
 
-## References
-If you use this problem in your research, please cite the following paper:
-Habibi, Milad, Shai Bernard, Jun Wang, and Mark Fuge, "Mean squared error may lead you astray when optimizing your inverse design methods" in JMD 2025. doi: https://doi.org/10.1115/1.4066102
+## Citation
+This problem and its dataset were introduced in the paper below. If you use them in your research, please cite it, together with the [EngiBench paper](https://github.com/IDEALLab/EngiBench#citing):
+
+```bibtex
+@article{habibi2025mse,
+  author  = {Habibi, Milad and Bernard, Shai and Wang, Jun and Fuge, Mark},
+  title   = {Mean Squared Error May Lead You Astray When Optimizing Your Inverse Design Methods},
+  journal = {Journal of Mechanical Design},
+  volume  = {147},
+  number  = {2},
+  pages   = {021701},
+  year    = {2025},
+  doi     = {10.1115/1.4066102}
+}
+```
+
+The problem is the 3D extension of example 1 of Gersborg-Hansen et al. (2006), based on the dolfin-adjoint Poisson topology optimization example. The material interpolation follows the SIMP approach (Bendsøe and Sigmund, 2003), and the optimization is solved with IPOPT (Wächter and Biegler, 2006):
+
+```bibtex
+@article{gersborghansen2006heat,
+  author  = {Gersborg-Hansen, Allan and Bends{\o}e, Martin P. and Sigmund, Ole},
+  title   = {Topology optimization of heat conduction problems using the finite volume method},
+  journal = {Structural and Multidisciplinary Optimization},
+  volume  = {31},
+  number  = {4},
+  pages   = {251--259},
+  year    = {2006},
+  doi     = {10.1007/s00158-005-0584-3}
+}
+
+@book{bendsoe2003topology,
+  author    = {Bends{\o}e, Martin P. and Sigmund, Ole},
+  title     = {Topology Optimization: Theory, Methods, and Applications},
+  publisher = {Springer},
+  address   = {Berlin, Heidelberg},
+  year      = {2003},
+  doi       = {10.1007/978-3-662-05086-6}
+}
+
+@article{wachter2006ipopt,
+  author  = {W{\"a}chter, Andreas and Biegler, Lorenz T.},
+  title   = {On the implementation of an interior-point filter line-search algorithm for large-scale nonlinear programming},
+  journal = {Mathematical Programming},
+  volume  = {106},
+  number  = {1},
+  pages   = {25--57},
+  year    = {2006},
+  doi     = {10.1007/s10107-004-0559-y}
+}
+```
+
+The simulator is built on dolfin-adjoint:
+
+```bibtex
+@article{mitusch2019dolfin,
+  author  = {Mitusch, Sebastian K. and Funke, Simon W. and Dokken, J{\o}rgen S.},
+  title   = {dolfin-adjoint 2018.1: automated adjoints for {FEniCS} and {Firedrake}},
+  journal = {Journal of Open Source Software},
+  volume  = {4},
+  number  = {38},
+  pages   = {1292},
+  year    = {2019},
+  doi     = {10.21105/joss.01292}
+}
+```
+
