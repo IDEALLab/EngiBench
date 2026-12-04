@@ -155,8 +155,25 @@ class HeatConduction2D(Problem[npt.NDArray]):
             )
         )
 
-        steps = output["OptiStep"]
-        optisteps = [OptiStep(step, it) for it, step in enumerate(steps)]
+        # Each step carries the design IPOPT evaluated, the gradient of the
+        # objective there and the move to the next design, all as images in the
+        # layout of the returned design. The gradient is of the objective alone,
+        # one value per design variable, as in beams2d: the volume constraint's
+        # gradient is not stacked alongside it. The objective delta needs the
+        # next step's objective, so the last step keeps None, and its move is
+        # the move to the returned design.
+        objectives = output["OptiStep"]
+        designs = output["x"]
+        optisteps: list[OptiStep] = []
+        for it in range(len(objectives)):
+            if optisteps:
+                optisteps[-1].x_update = designs[it] - designs[it - 1]
+                optisteps[-1].obj_values_update = objectives[it] - objectives[it - 1]
+            optisteps.append(
+                OptiStep(obj_values=objectives[it], step=it, x=designs[it], x_sensitivities=output["x_sensitivities"][it])
+            )
+        if optisteps:
+            optisteps[-1].x_update = output["design"] - designs[-1]
 
         return output["design"], optisteps
 
