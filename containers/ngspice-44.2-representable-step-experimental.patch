@@ -1,0 +1,21 @@
+--- a/src/spicelib/analysis/dctran.c
++++ b/src/spicelib/analysis/dctran.c
+@@ -747,9 +747,15 @@
+ /* gtri - end - wbk - 4/17/91 - Fix Berkeley bug */
+         xspice_breakpoints_processed = 0;
+ #endif
+-        olddelta=ckt->CKTdelta;
+-        /* time abort? */
+-        ckt->CKTtime += ckt->CKTdelta;
++        /* Private diagnostic: integrate over the same representable
++         * interval seen by time-dependent sources. */
++        double old_time = ckt->CKTtime;
++        double next_time = old_time + ckt->CKTdelta;
++        double actual_step = next_time - old_time;
++        if (actual_step > 0.0)
++            ckt->CKTdelta = actual_step;
++        olddelta = ckt->CKTdelta;
++        ckt->CKTtime = next_time;
+ #ifdef CLUSTER
+         CLUinput(ckt);
+ #endif

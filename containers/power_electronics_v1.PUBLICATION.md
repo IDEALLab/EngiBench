@@ -1,0 +1,89 @@
+# PowerElectronics v1 runtime publication
+
+The Linux x86_64 runtime that generated dataset release `v1.0.0` is
+stored as a SIF artifact in GitHub Container Registry:
+
+```text
+ghcr.io/ideallab/engibench-power-electronics-v1:v1.0.0
+```
+
+For an immutable pull, use its OCI manifest digest:
+
+```bash
+apptainer pull power-electronics-v1.sif \
+  oras://ghcr.io/ideallab/engibench-power-electronics-v1@sha256:3377ea0e2315e9e83a1f042df1a9f9852bf7098a404ed0adc85c8b01c9a3ca85
+```
+
+Verify the downloaded SIF itself before use:
+
+```bash
+echo "40816f203b7e1c68ae37f4d9353bd302486d77988b98733c021f1ff71f48ae02  power-electronics-v1.sif" \
+  | sha256sum --check
+```
+
+The OCI manifest digest identifies the registry manifest; the SIF SHA-256
+identifies the exact file used to generate the dataset. The `v1.0.0` tag is a
+convenience reference, while the digest-pinned form is the reproducible input.
+
+The registry artifact has two OCI referrers: an SPDX SBOM and a provenance
+bundle containing the definition file, checksums, package manifests, installed
+license metadata, and the exact ngspice 44.2 source archive. See
+[`power_electronics_v1.NOTICES.md`](power_electronics_v1.NOTICES.md) for the
+mixed-license disclosure.
+
+The corresponding dataset is
+[`IDEALLab/power_electronics_v1`](https://huggingface.co/datasets/IDEALLab/power_electronics_v1)
+at tag `v1.0.0` and commit
+`eefad7d727ea1e5bef5e1b7088dea20a9b0cd67f`.
+
+## Corrected solver on Euler
+
+In [#282](https://github.com/IDEALLab/EngiBench/issues/282), the original
+ngspice 44.2 build sometimes commanded both complementary switches off when
+a repeating control signal crossed its period boundary. Use the corrected
+image for new PowerElectronics simulations. The digests above record which
+image generated the existing release.
+
+On an Euler x86-64-v3 compute node with Apptainer:
+
+```bash
+solver_dir=/cluster/work/fuge/engibench-power-electronics/ngspice-44.2-pe-7357d9c2
+bash containers/run_power_electronics_v1_corrected.sh \
+  "$solver_dir/candidate.sif" INPUT.net NEW_OUTPUT.json
+```
+
+Run this from the EngiBench checkout with a generated PowerElectronics
+netlist and a writable output directory. The launcher verifies the SIF
+checksum, then calls its runscript with the input mounted read-only.
+The output contains the completion status, signed mean voltage, peak-to-peak
+voltage, gain error and relative ripple when available. To replay the
+independently checked validation circuit, run `"$solver_dir/check-ngspice"`.
+
+| Component | SHA-256 |
+| --- | --- |
+| Corrected SIF | `7357d9c2f7733a772d7f0d39b3b955647bb8685ad2dffde3c7105de77a7b827b` |
+| Corrected library at `/opt/pe-fixed/libngspice.so` | `017d1b78843f1c515dd98f65b6c97930f53a2665b5c49518a55fd909bf68427a` |
+| ngspice 44.2 source archive | `e7dadfb7bd5474fd22409c1e5a67acdec19f77e597df68e17c5549bc1390d7fd` |
+
+The shared library uses GCC 12.2, `-O2 -march=x86-64-v3 -ffp-contract=off`,
+the [repeating PWL fix](./ngspice-44.2-pwl-fmod.patch) and an
+[experimental change to the transient time step](./ngspice-44.2-representable-step-experimental.patch)
+that integrates over the interval represented by successive timestamps.
+The runscript uses that library through the ngspice shared API. It uses
+SPARSE, one thread, and breakpoints around each switch transition registered
+through `ngSpice_SetBkpt`. It sets a maximum step of 31 ps and measures the
+output over 1.00–1.06 ms. The bare `ngspice` CLI inside the image still comes
+from the original base image.
+
+### Euler validation
+
+- All 300 pilot designs (100 per split) completed. Both objectives agreed
+  with the two reference builds within `1e-8 + 5e-5 * abs(reference)`.
+- `train[4886]` and `val[2359]` also agreed with an independent numerical
+  solution of the circuit equations at that tolerance on two Euler nodes.
+- A separate run covered all 13,824 designs. Of the 39 designs with an
+  absolute mean voltage at or below 0.25 V, seven exceeded the tolerance
+  when rerun at 17 ps (five train, one validation, one test). The private
+  results retain their measurements with `convergence_unconfirmed` and
+  `objectives_valid=false`. The published `v1.0.0` results and their
+  provenance refer to the original run.
