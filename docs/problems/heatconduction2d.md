@@ -102,4 +102,3 @@ The simulator is built on dolfin-adjoint:
   doi     = {10.21105/joss.01292}
 }
 ```
-
