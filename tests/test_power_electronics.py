@@ -64,7 +64,7 @@ def test_v0_switch_commands_are_complementary(tmp_path: Path, monkeypatch: pytes
     problem = PowerElectronics(seed=1)
     design, _ = problem.random_design()
     config, topology, edge_map, _ = parse_topology(problem.config)
-    rewrite_netlist(process_sweep_data(config, design), topology, edge_map)
+    rewrite_netlist(process_sweep_data(config, design.tolist()), topology, edge_map)
 
     # Keep the generated circuit and record both gate voltages from startup.
     # The objective measurement window alone misses two of the three events in #282.
