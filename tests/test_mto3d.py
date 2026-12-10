@@ -53,8 +53,9 @@ class FakeRunner:
                 "power_dissipation": 21.5744,
                 "volume_residual": -0.0567159,
                 "elapsed_clock_time": 8.0,
-                "ns_passes": 131.0,
+                "ns_passes": 1.0,
                 "ns_converged": 1.0,
+                "ns_passes_initial": float(FROZEN_NS_PASSES),
             }
             if kind == "simulate"
             else None
@@ -136,6 +137,8 @@ def _fake_solver(
     fluid_value: str = "0.951",
     first_design_value: str | None = None,
     frozen_rows: int = FROZEN_ITERATIONS,
+    omit_status_key: str | None = None,
+    log_energy_solve: bool = True,
 ) -> Callable[[Path, RunnerSettings, str], None]:
     def execute(case_dir: Path, _settings: RunnerSettings, kind: str) -> None:
         app = case_dir / "app"
@@ -150,14 +153,16 @@ def _fake_solver(
                 text = text.replace("\n0.25\n", "\n0.75\n", 1)
             (final / "xh.gz").write_bytes(gzip.compress(text.encode(), mtime=0))
             if write_status:
-                (app / FROZEN_STATUS_FILE).write_text(
+                status = (
                     "iteration 1\nmean_temperature 0.71813685838686836\npower_dissipation 21.574406814452406\n"
                     "volume_residual -0.056715922051203072\nns_passes 1\nns_max_iter 20000\n"
-                    f"ns_converged {1 if converged else 0}\nelapsed_clock_time 8\n",
-                    encoding="ascii",
+                    f"ns_converged {1 if converged else 0}\nelapsed_clock_time 8\n"
                 )
+                lines = [line for line in status.splitlines(keepends=True) if line.split()[0] != omit_status_key]
+                (app / FROZEN_STATUS_FILE).write_text("".join(lines), encoding="ascii")
             log = "GAMG:  Solving for p, Initial residual = 1\n" * FROZEN_NS_PASSES
-            log += "GAMG:  Solving for T, Initial residual = 1\n" + "GAMG:  Solving for p, Initial residual = 1e-7\n"
+            if log_energy_solve:
+                log += "GAMG:  Solving for T, Initial residual = 1\n" + "GAMG:  Solving for p, Initial residual = 1e-7\n"
             (case_dir / "run.log").write_text(log, encoding="utf-8")
         elif stopped_early:
             # Before convergence the written xh is the projected field: fixed cells not re-imposed.
@@ -313,6 +318,9 @@ def test_nominal_inlet_when_rounding_disabled(tmp_path: Path) -> None:
         (_fake_solver(energy_converged=False), "did not converge the energy equation"),
         # the solver stops after an iteration whose flow did not converge: one row, flow message first
         (_fake_solver(converged=False, frozen_rows=1), "did not converge the flow"),
+        # every reported value comes from the solver's own record, never from a substitute
+        (_fake_solver(omit_status_key="elapsed_clock_time"), "is missing elapsed_clock_time"),
+        (_fake_solver(log_energy_solve=False), "records no energy solve"),
     ],
 )
 def test_frozen_evaluation_failures_are_reported(tmp_path: Path, execute: Any, message: str) -> None:

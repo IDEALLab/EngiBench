@@ -40,6 +40,9 @@ RUNTIME_MARKER = ".engibench-mto3d-runtime-version"
 FROZEN_STATUS_FILE = "frozen_status.txt"
 """Full-precision record written by a frozen evaluation (``updateDesign no``)."""
 
+FROZEN_STATUS_KEYS = ("mean_temperature", "power_dissipation", "volume_residual", "elapsed_clock_time")
+"""Values ``MTO3D.simulate`` reads from :data:`FROZEN_STATUS_FILE`; a file without one of them is an error."""
+
 LEGACY_NS_MAX_ITER = 150
 """SIMPLE passes per optimization iteration in the published campaigns (``NSmaxIter``)."""
 
@@ -255,9 +258,7 @@ class MTO3DRunner:
             histories = self._read_histories(app, frozen=kind == "simulate")
             if frozen_status is not None:
                 self._check_frozen_convergence(histories["mean_temperature"])
-                initial_passes = self._initial_simple_passes(case_dir / "run.log")
-                if initial_passes is not None:
-                    frozen_status["ns_passes_initial"] = float(initial_passes)
+                frozen_status["ns_passes_initial"] = float(self._initial_simple_passes(case_dir / "run.log"))
                 self._validate_frozen_output(app, design)
                 final_design = np.asarray(design, dtype=np.float32).copy()
             else:
@@ -531,15 +532,12 @@ class MTO3DRunner:
             )
 
     @staticmethod
-    def _initial_simple_passes(log_path: Path) -> int | None:
+    def _initial_simple_passes(log_path: Path) -> int:
         """SIMPLE passes of the first iteration (flow from rest): pressure solves before the first energy solve."""
-        try:
-            text = log_path.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            return None
+        text = log_path.read_text(encoding="utf-8", errors="replace")
         first_energy_solve = text.find("Solving for T,")
         if first_energy_solve < 0:
-            return None
+            raise ValueError(f"{log_path.name} records no energy solve, so the flow solve's SIMPLE passes are unknown")
         return text.count("Solving for p,", 0, first_energy_solve)
 
     @staticmethod
@@ -558,6 +556,9 @@ class MTO3DRunner:
                 f"Frozen evaluation did not converge the flow within {settings.frozen_ns_max_iter} SIMPLE passes "
                 f"(initial residuals U={status.get('initial_residual_U')}, p={status.get('initial_residual_p')})"
             )
+        missing = [key for key in FROZEN_STATUS_KEYS if key not in status]
+        if missing:
+            raise ValueError(f"{FROZEN_STATUS_FILE} is missing {', '.join(missing)}")
         return status
 
     @staticmethod

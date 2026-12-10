@@ -36,6 +36,7 @@ from engibench.problems.mto3d.model.runner import DEFAULT_MPI_CORES
 from engibench.problems.mto3d.model.runner import MTO3DRunner
 from engibench.problems.mto3d.model.runner import RunnerSettings
 from engibench.problems.mto3d.model.runner import SolverRun
+from engibench.problems.mto3d.model.runner import SolverRunError
 from engibench.utils.upcast import upcast
 
 MIN_VOLUME_FRACTION = FLUID_CELL_COUNT / XH_CELL_COUNT
@@ -280,21 +281,24 @@ class MTO3D(Problem[npt.NDArray]):
         The flow is solved from rest until both initial residuals reach 1e-6. The solver then runs
         100 iterations with the design fixed, re-assembling and re-solving the energy equation each
         time until its linearUpwind correction has converged, and reports the final objectives. A
-        non-converged flow or energy solve raises an error.
+        non-converged flow or energy solve raises an error, as does a solver record that lacks any
+        reported value.
         """
         density = self._coerce_design(design)
         resolved = self._resolve_config(config)
         run = self._runner.run(density, self._runner_settings(resolved), kind="simulate")
         self.last_solver_run = run
-        status = run.frozen_status or {}
-        mean_temperature = float(status.get("mean_temperature", run.mean_temperature[-1]))
-        power_dissipation = float(status.get("power_dissipation", run.power_dissipation[-1]))
+        status = run.frozen_status
+        if status is None:
+            raise SolverRunError("The runner returned no frozen-evaluation status for simulate()")
+        mean_temperature = status["mean_temperature"]
+        power_dissipation = status["power_dissipation"]
         return MTO3DSimulationResult(
             objective_values=np.array([mean_temperature, power_dissipation], dtype=np.float64),
-            volume_constraint_residual=float(status.get("volume_residual", run.volume_residual[-1])),
+            volume_constraint_residual=status["volume_residual"],
             power_constraint_residual=power_dissipation / resolved.max_power_dissipation - 1.0,
-            elapsed_time=float(status.get("elapsed_clock_time", run.elapsed_time[-1])),
-            ns_passes=int(status.get("ns_passes_initial", status.get("ns_passes", 0))),
+            elapsed_time=status["elapsed_clock_time"],
+            ns_passes=int(status["ns_passes_initial"]),
             artifacts_path=run.artifacts_path,
         )
 
