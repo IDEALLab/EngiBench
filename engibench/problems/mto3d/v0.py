@@ -316,12 +316,19 @@ class MTO3D(Problem[npt.NDArray]):
 
         Solver history row ``k`` describes the design evaluated in iteration ``k``. The returned
         final design is the subsequent MMA update, so call :meth:`simulate` when exact objectives
-        for the returned design are required. History objectives come from the optimizer's single
-        energy solve per iteration, with the temperature carried over from earlier iterations, and
-        can differ slightly from :meth:`simulate`. The legacy continuation may finish before
-        ``max_iter`` (adaptive stopping); the history then has fewer entries. ``mode="warm"``
-        optimizes with final physics from the supplied design. It is not an exact restart of a
-        finished run, because a stored design carries no optimizer state.
+        for the returned design are required.
+
+        History objectives are not :meth:`simulate` values. Each comes from the optimizer's single
+        energy solve per iteration, with the temperature carried over from earlier iterations. The
+        first is one solve from a uniform temperature, which can read the mean temperature up to 16%
+        low, and in cold mode every level before the last uses relaxed physics. Call :meth:`simulate`
+        on the starting design for its score.
+
+        The legacy continuation may finish before ``max_iter`` (adaptive stopping); the history then
+        has fewer entries. A cold optimization shorter than the full schedule warns, because it can
+        end before the final physics. ``mode="warm"`` optimizes with final physics from the supplied
+        design. It re-filters and re-projects that design, so it is not an exact restart of a
+        finished run; a stored design carries no optimizer state.
         """
         density = self._coerce_design(starting_point)
         resolved = self._resolve_config(config)

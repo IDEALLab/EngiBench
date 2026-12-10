@@ -37,7 +37,7 @@ order:
 
 - `xh = 0` means solid material and `xh = 1` means fluid;
 - y (20 cells) increases between the solid shells, z (100 cells) decreases so that index 0 is the
-  inlet side, and x (100 cells) increases towards the symmetry plane at the last index;
+  inlet side, and x (100 cells) increases toward the symmetry plane at the last index;
 - `render()` mirrors the half-domain across the symmetry plane into `(20, 100, 200)` and draws it
   in 3D: its fluid cells, colored by depth into the page, with the heated wall facing the viewer.
 
@@ -85,7 +85,10 @@ input bound, not the measured objective. Because that constraint depends on simu
   published campaigns effectively used this value rounded to 3 significant figures, which the
   runner reproduces by default.
 - `max_power_dissipation`: bound on the normalized power dissipation, from `5` to `25`.
-- `volfrac`: maximum all-cell fluid fraction, from `0.25` to `0.55`.
+- `volfrac`: maximum all-cell fluid fraction, from `0.25` to `0.55`. It counts all 264,000 cells,
+  including the 24,000 fixed fluid cells and the 40,000 fixed solid cells, so a design array at its
+  budget has mean value `(volfrac × 264,000 − 24,000) / 200,000`: about 0.527 for `volfrac = 0.49`.
+  `MTO3D.design_volume_residual(design, volfrac)` returns the residual.
 
 ## Simulator
 
@@ -103,13 +106,17 @@ from the uniform initial field would give the first-order upwind temperature, up
 design is verified to be unchanged. `optimize()` runs the native continuation (20 levels, adaptive
 stopping, at most 1,920 iterations); with `mode="warm"`, it follows the same schedule with final physics at
 every level. Because of adaptive stopping, an optimization can return fewer history entries than `max_iter`;
-pass a smaller `max_iter` for a short warm start.
+pass a smaller `max_iter` for a short warm start. A cold optimization with `max_iter` below 1,920 warns,
+because it can end before the final level, whose physics `simulate()` uses.
 For the exact historical initialization, start a cold optimization from
 `uniform_starting_design(volfrac)`.
 
 `optimize()` returns `(design, history)` exactly as the base `Problem` contract specifies. Each
 history entry includes the constraint residuals and the elapsed solver time. Retained artifacts remain
-available through `problem.last_solver_run`.
+available through `problem.last_solver_run`. History objectives are the optimizer's own estimates, not
+`simulate()` values: each comes from one energy solve per iteration with the temperature carried over, so
+the first entry can read the mean temperature up to 16% low, and in cold mode every level before the last
+uses relaxed physics. Use `simulate()` for a design's score, including the starting design's.
 
 See the package `README.md` in `engibench/problems/mto3d/` for runner settings, the runtime image,
 and usage.
@@ -122,6 +129,11 @@ optimized designs over the condition ranges above, split 3,733/249/995 into trai
 as for MTO2D). It follows the format of MTO2D's dataset: the same six columns, in the same order and
 with the same types. `optimal_design` is a flat `float32` list of 200,000 values in
 C order; the three conditions are `float64` and both objectives `float32`.
+
+The training split alone holds about 3 GB of designs as `float32`. Read them as NumPy arrays and in
+batches, for example `problem.dataset["train"].with_format("numpy")[i:i + 64]["optimal_design"]`, which
+returns a `(64, 200000)` `float32` array. The default format returns Python lists, which take many times
+the memory.
 
 The source study does not document how its conditions were sampled. The dataset covers inlet velocities
 from -0.170 to -0.100 m/s, power-dissipation bounds from 5 to 25, and volume fractions from 0.25 to 0.55.
@@ -146,6 +158,12 @@ Known issues:
 - The campaigns used the inlet velocity rounded to 3 significant figures. `inlet_velocity` holds the
   nominal value, and `simulate()` rounds it the same way by default.
 - 1,201 optimizations stopped before 1,920 iterations, by the optimizer's own convergence criterion.
+- A warm start re-filters and re-projects the given design, so warm-starting from a dataset optimum
+  moves away from it.
+- Re-running the optimizer does not reproduce the stored designs. For case 0, a cold run matches the
+  published trajectory for 4 iterations and then drifts slowly. Its final design differs in about 1% of
+  its cells, and its `simulate()` objectives are within 0.09% (mean temperature) and 0.25% (power
+  dissipation) of the stored design's.
 
 ```{figure} ../_static/img/problems/mto3d_pareto.png
 :alt: Pareto front of mean temperature and fluid power dissipation for the MTO3D dataset

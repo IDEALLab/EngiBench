@@ -15,7 +15,7 @@ The implementation is split into:
 
 A design is a `float32` `(20, 100, 100)` array in `[0, 1]` holding the non-redundant half-domain in
 `(y, z, x)` order: y increases between the solid shells, z decreases (index 0 is the inlet side),
-and x increases towards the symmetry plane at the last index. `xh=0` is solid and `xh=1` is fluid.
+and x increases toward the symmetry plane at the last index. `xh=0` is solid and `xh=1` is fluid.
 `render()` mirrors the array to `(20, 100, 200)` and draws it in 3D, coloring fluid cells by depth from
 the heated wall.
 
@@ -59,7 +59,8 @@ campaigns effectively used (`decomposePar` wrote it at `writePrecision 3`). Pass
 legacy 20-level continuation, which stops by itself after at most 1,920 iterations; starting from
 `uniform_starting_design(volfrac)` it reproduces the published initialization exactly (the runner
 then supplies no `0/xh`). `mode="warm"` follows the same schedule with final physics at every level, so it also stops by itself after at
-most 1,920 iterations; pass a smaller `max_iter` for a short warm start. It is not an
+most 1,920 iterations; pass a smaller `max_iter` for a short warm start. A cold run with `max_iter`
+below 1,920 warns, because it can end before the final physics level. A warm start is not an
 exact restart of a finished run, because a stored design carries no optimizer state: the first warm
 step re-filters and re-projects the design. History row
 `k` describes the design evaluated in iteration `k`; the returned design is the subsequent MMA
@@ -69,6 +70,8 @@ matches the legacy trajectory for 4 iterations and then drifts slowly. The final
 about 1% of its cells, and its `simulate()` objectives are within 0.09% (mean temperature) and 0.25%
 (power dissipation) of the published design's. History objectives come from one energy solve per
 iteration with the temperature carried over, not from the converged evaluation `simulate()` performs.
+The first can read the mean temperature up to 16% low, and early cold levels use relaxed physics, so
+use `simulate()` for a design's score.
 
 ## Runtime
 
