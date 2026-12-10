@@ -438,6 +438,14 @@ def test_check_constraints_warns_when_fluid_volume_exceeds_bound() -> None:
     assert "fluid_volume_bound" in str(violations.by_criticality(Criticality.Warning))
 
 
+def test_dataset_values_are_reshaped_only_when_flat() -> None:
+    design = (np.arange(dio.DESIGN_CELL_COUNT, dtype=np.float32) / dio.DESIGN_CELL_COUNT).reshape(dio.HALF_DESIGN_SHAPE)
+    np.testing.assert_array_equal(MTO3D.design_from_dataset_value(design.reshape(-1).tolist()), design)
+    np.testing.assert_array_equal(MTO3D.design_from_dataset_value(design), design)
+    with pytest.raises(ValueError, match="must have shape"):
+        MTO3D.design_from_dataset_value(design.transpose(1, 0, 2))
+
+
 def test_random_design_and_main_use_injected_dataset(capsys: pytest.CaptureFixture[str]) -> None:
     design = np.full(dio.HALF_DESIGN_SHAPE, 0.2, dtype=np.float32)
     row = {
