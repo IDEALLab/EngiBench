@@ -3,6 +3,7 @@
 import dataclasses
 from dataclasses import dataclass
 from typing import Annotated, Any
+import warnings
 
 from gymnasium import spaces
 from matplotlib.cm import ScalarMappable
@@ -33,6 +34,7 @@ from engibench.problems.mto3d.model.design_io import XH_CELL_COUNT
 from engibench.problems.mto3d.model.runner import DECOMPOSITIONS
 from engibench.problems.mto3d.model.runner import DEFAULT_FROZEN_NS_MAX_ITER
 from engibench.problems.mto3d.model.runner import DEFAULT_MPI_CORES
+from engibench.problems.mto3d.model.runner import LEGACY_OPTIMIZATION_ITERATIONS
 from engibench.problems.mto3d.model.runner import MTO3DRunner
 from engibench.problems.mto3d.model.runner import RunnerSettings
 from engibench.problems.mto3d.model.runner import SolverRun
@@ -205,10 +207,10 @@ class MTO3D(Problem[npt.NDArray]):
         :class:`~engibench.problems.mto3d.model.runner.MTO3DRunner`.
         """
 
-        max_iter: Annotated[int, greater_than(0).category(IMPL)] = 3000
-        """Iteration cap for :meth:`MTO3D.optimize`. Both modes follow the solver's 20-level schedule and stop
-        by themselves after at most 1,920 iterations, so the default never binds; pass a smaller value for a
-        short warm start."""
+        max_iter: Annotated[int, greater_than(0).category(IMPL)] = LEGACY_OPTIMIZATION_ITERATIONS
+        """Iteration cap for :meth:`MTO3D.optimize`. The default 1,920 is the length of the solver's 20-level
+        schedule, at whose end both modes stop by themselves; pass a smaller value for a short warm start. A
+        shorter cold optimization warns, because it can end before the final physics."""
         mode: str = "cold"
         """``cold``: legacy 20-level continuation; ``warm``: the same schedule with final physics at every level."""
         mpi_cores: Annotated[int, greater_than(0).category(IMPL)] = DEFAULT_MPI_CORES
@@ -318,6 +320,14 @@ class MTO3D(Problem[npt.NDArray]):
         """
         density = self._coerce_design(starting_point)
         resolved = self._resolve_config(config)
+        if resolved.mode == "cold" and resolved.max_iter < LEGACY_OPTIMIZATION_ITERATIONS:
+            warnings.warn(
+                f"A {resolved.max_iter}-step cold optimization can end before the final level of the "
+                f"{LEGACY_OPTIMIZATION_ITERATIONS}-iteration continuation; earlier levels use relaxed physics and a "
+                "softer projection than simulate(). Use mode='warm' for short optimizations.",
+                UserWarning,
+                stacklevel=2,
+            )
         run = self._runner.run(density, self._runner_settings(resolved), kind="optimize")
         self.last_solver_run = run
         history = [

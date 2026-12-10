@@ -46,6 +46,10 @@ FROZEN_STATUS_KEYS = ("mean_temperature", "power_dissipation", "volume_residual"
 LEGACY_NS_MAX_ITER = 150
 """SIMPLE passes per optimization iteration in the published campaigns (``NSmaxIter``)."""
 
+LEGACY_OPTIMIZATION_ITERATIONS = 1_920
+"""Length of the legacy 20-level continuation: 20 iterations at the first level, then at most 100 at each of the
+19 others. Adaptive stopping can only shorten it, and both modes stop by themselves at its end."""
+
 DEFAULT_FROZEN_NS_MAX_ITER = 20_000
 """Upper bound on SIMPLE passes for a frozen evaluation, which must converge to tol 1e-6."""
 

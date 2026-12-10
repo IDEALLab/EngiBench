@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 from typing import Any
+import warnings
 
 from matplotlib import pyplot as plt
 import numpy as np
@@ -19,6 +20,7 @@ from engibench.problems.mto3d import v0
 from engibench.problems.mto3d.model import design_io as dio
 from engibench.problems.mto3d.model.runner import FROZEN_ITERATIONS
 from engibench.problems.mto3d.model.runner import FROZEN_STATUS_FILE
+from engibench.problems.mto3d.model.runner import LEGACY_OPTIMIZATION_ITERATIONS
 from engibench.problems.mto3d.model.runner import MTO3DRunner
 from engibench.problems.mto3d.model.runner import RunnerSettings
 from engibench.problems.mto3d.model.runner import RUNTIME_MARKER
@@ -36,6 +38,10 @@ FV_SOLUTION = (
     '        tolerance       1e-5;\n        relTol          0;\n    }\n     "(Ta|Tb)"\n    {\n'
     "        solver          PBiCGStab;\n        tolerance       1e-5;\n        relTol          0;\n    }\n}\n"
 )
+
+
+# Several tests run deliberately short cold optimizations against fake solvers.
+pytestmark = pytest.mark.filterwarnings("ignore:A [0-9]+-step cold optimization:UserWarning")
 
 
 class FakeRunner:
@@ -212,6 +218,18 @@ def test_simulation_uses_full_precision_frozen_status_and_optimization_history()
     assert [step.step for step in history] == [1, 2, 3]
     np.testing.assert_allclose(history[-1].obj_values, [0.8, 20.0])
     assert runner.calls[1][1].mode == "warm"
+
+
+def test_short_cold_optimization_warns_but_warm_and_full_runs_do_not() -> None:
+    problem = MTO3D(runner=FakeRunner())  # type: ignore[arg-type]
+    design = problem.uniform_starting_design(problem.conditions.volfrac)
+    assert problem.config.max_iter == LEGACY_OPTIMIZATION_ITERATIONS
+    with pytest.warns(UserWarning, match="10-step cold optimization can end before the final level"):
+        problem.optimize(design, {"max_iter": 10})
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        problem.optimize(design, {"max_iter": 10, "mode": "warm"})
+        problem.optimize(design)
 
 
 def test_runner_prepares_and_parses_a_frozen_case(tmp_path: Path) -> None:
