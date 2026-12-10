@@ -7,8 +7,12 @@ from engibench.constraint import Criticality
 from engibench.constraint import IMPL
 from engibench.constraint import THEORY
 from engibench.constraint import Violations
+from engibench.problems.power_electronics.utils.netlist_handler import parse_topology
+from engibench.problems.power_electronics.utils.netlist_handler import rewrite_netlist
+from engibench.problems.power_electronics.utils.ngspice import NgSpice
 from engibench.problems.power_electronics.utils.process_log_file import InvalidNgSpiceOutputWarning
 from engibench.problems.power_electronics.utils.process_log_file import process_log_file
+from engibench.problems.power_electronics.utils.process_sweep_data import process_sweep_data
 from engibench.problems.power_electronics.v0 import DUTY_CYCLE
 from engibench.problems.power_electronics.v0 import PowerElectronics
 from engibench.problems.power_electronics.v0 import SWITCH_LEVELS
@@ -52,6 +56,35 @@ def problem(tmp_path: Path) -> PowerElectronics:
 
 def test_valid_design_satisfies_constraints(problem: PowerElectronics) -> None:
     assert not problem.check_constraints(VALID_DESIGN, {})
+
+
+def test_v0_switch_commands_are_complementary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """On the #282 regression circuit, GS2 and GS4 must stay complementary across PWM period boundaries."""
+    monkeypatch.chdir(tmp_path)
+    problem = PowerElectronics(seed=1)
+    design, _ = problem.random_design()
+    config, topology, edge_map, _ = parse_topology(problem.config)
+    rewrite_netlist(process_sweep_data(config, design.tolist()), topology, edge_map)
+
+    # Keep the generated circuit and record both gate voltages from startup.
+    # The objective measurement window alone misses two of the three events in #282.
+    circuit, _, _ = Path(config.rewrite_netlist_path).read_text().partition(".control")
+    netlist = tmp_path / "switches.net"
+    netlist.write_text(
+        circuit + ".control\nsave v(gs2) v(gs4)\ntran 5n 1.06m 0 5n uic\n"
+        "set wr_singlescale\nset numdgt=16\nwrdata gates.txt v(gs2) v(gs4)\nquit\n.endc\n.end\n"
+    )
+    NgSpice().run(str(netlist), str(tmp_path / "switches.log"))
+
+    time, gs2, gs4 = np.loadtxt(tmp_path / "gates.txt", unpack=True)
+    assert time[-1] == pytest.approx(1.06e-3, rel=0, abs=1e-12)
+    invalid = np.flatnonzero(~np.isclose(gs2 + gs4, 1.0, rtol=0, atol=1e-7))
+    if invalid.size:
+        i = invalid[0]
+        pytest.fail(
+            f"Gate commands first differ from the expected 1 V sum at {time[i] * 1e6:g} µs: "
+            f"GS2={gs2[i]:g} V, GS4={gs4[i]:g} V ({invalid.size} affected samples)"
+        )
 
 
 def test_passive_components_must_be_positive(problem: PowerElectronics) -> None:
