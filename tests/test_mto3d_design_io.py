@@ -74,33 +74,31 @@ def test_known_native_positions(native: int, position: tuple[int, int, int]) -> 
     assert dio.NATIVE_DESIGN_INDEX[position] == native
 
 
-def test_sentinel_round_trip_in_memory() -> None:
-    template = np.array(template_tokens(), dtype=np.float64)
-    design = sentinel_design()
-    xh = dio.half_design_to_xh(design, template)
-    np.testing.assert_array_equal(xh[dio.NATIVE_DESIGN_INDEX], design.astype(np.float64))
-    np.testing.assert_array_equal(dio.xh_to_half_design(xh), design)
-
-
 @pytest.mark.parametrize("shape", [(100, 20, 100), (100, 100, 20), (200_000,), (264_000,), (20, 100, 200)])
 def test_rejects_other_shapes_without_reshaping(shape: tuple[int, ...]) -> None:
     with pytest.raises(ValueError, match="must have shape"):
-        dio.half_design_to_xh(np.zeros(shape, dtype=np.float32), np.array(template_tokens(), dtype=np.float64))
+        dio.validate_half_design(np.zeros(shape, dtype=np.float32))
 
 
 def test_rejects_bad_dtype_values_and_inexact_templates() -> None:
     template = np.array(template_tokens(), dtype=np.float64)
     good = np.full(dio.HALF_DESIGN_SHAPE, 0.5, dtype=np.float32)
     with pytest.raises(TypeError, match="float32"):
-        dio.half_design_to_xh(good.astype(np.float64), template)
+        dio.validate_half_design(good.astype(np.float64))
     for bad in (np.nan, 1.0000001, -1e-6):
         array = good.copy()
         array[3, 4, 5] = bad
         with pytest.raises(ValueError, match=r"finite|\[0, 1\]"):
-            dio.half_design_to_xh(array, template)
+            dio.validate_half_design(array)
+    dio.check_fixed_cells(template)
     template[dio.SOLID_INDEX[0]] = 1e-40
     with pytest.raises(ValueError, match="fixed cells are not exact"):
-        dio.half_design_to_xh(good, template)
+        dio.check_fixed_cells(template)
+
+
+def test_writer_validates_the_design(tmp_path: Path, template_path: Path) -> None:
+    with pytest.raises(ValueError, match="must have shape"):
+        dio.write_half_design(np.zeros((100, 20, 100), dtype=np.float32), template_path, tmp_path / "0" / "xh.gz")
 
 
 def test_mirror_is_for_rendering_only() -> None:

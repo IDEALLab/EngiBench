@@ -397,7 +397,7 @@ def test_container_backend_command(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr("engibench.problems.mto3d.model.runner.container.run", fake_run)
     case = tmp_path / "case"
     case.mkdir()
-    settings = RunnerSettings(inlet_velocity=-0.121, max_power_dissipation=21.6, volfrac=0.49)
+    settings = RunnerSettings(**asdict(MTO3D.Config()))
     runner = MTO3DRunner(image="engibench-mto3d:test")
     runner._run_container(case, settings, "simulate")  # noqa: SLF001
     command = captured["args"][0][-1]

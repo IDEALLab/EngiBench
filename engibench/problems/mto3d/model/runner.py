@@ -112,7 +112,7 @@ DIAGNOSTIC_HISTORY_FILES = ("BI.txt", "viol.txt", "normL2.txt", "qu.txt", "aMax.
 
 @dataclass(frozen=True)
 class RunnerSettings:
-    """Solver-facing values for one case; they mirror ``MTO3D.Config``.
+    """Solver-facing values for one case, built from ``MTO3D.Config``, which holds their defaults and rules.
 
     Image selection, working directory, timeout, and artifact retention belong to
     :class:`MTO3DRunner`.
@@ -121,12 +121,12 @@ class RunnerSettings:
     inlet_velocity: float
     max_power_dissipation: float
     volfrac: float
-    max_iter: int = 3000
-    mode: OptimizationMode = "cold"
-    mpi_cores: int = DEFAULT_MPI_CORES
-    movement_limit: float = 0.4
-    frozen_ns_max_iter: int = DEFAULT_FROZEN_NS_MAX_ITER
-    inlet_significant_figures: int | None = 3
+    max_iter: int
+    mode: OptimizationMode
+    mpi_cores: int
+    movement_limit: float
+    frozen_ns_max_iter: int
+    inlet_significant_figures: int | None
 
 
 @dataclass(frozen=True)
@@ -244,7 +244,6 @@ class MTO3DRunner:
 
     def run(self, design: npt.NDArray[np.float32], settings: RunnerSettings, *, kind: RunKind) -> SolverRun:
         """Execute a frozen simulation or an MMA optimization."""
-        self.validate_settings(settings)
         run_root = Path(tempfile.mkdtemp(prefix="engibench-mto3d-", dir=self.work_dir)).resolve()
         case_dir = run_root / "case"
         succeeded = False
@@ -281,15 +280,6 @@ class MTO3DRunner:
         finally:
             if (succeeded and not self.retain_artifacts) or (not succeeded and not keep):
                 shutil.rmtree(run_root, ignore_errors=True)
-
-    @staticmethod
-    def validate_settings(settings: RunnerSettings) -> None:
-        """Validate rules that span several settings."""
-        if settings.mpi_cores not in DECOMPOSITIONS:
-            allowed = ", ".join(str(n) for n in DECOMPOSITIONS)
-            raise ValueError(f"mpi_cores must be one of {allowed}; got {settings.mpi_cores}")
-        if settings.inlet_significant_figures is not None and settings.inlet_significant_figures < 1:
-            raise ValueError("inlet_significant_figures must be positive or None")
 
     def _materialize_case(self, run_root: Path, case_dir: Path) -> None:
         if self.case_template is not None:

@@ -40,7 +40,6 @@ XH_CELL_COUNT = 264_000
 DESIGN_CELL_COUNT = 200_000
 SOLID_CELL_COUNT = 40_000
 FLUID_CELL_COUNT = 24_000
-FIXED_CELL_COUNT = SOLID_CELL_COUNT + FLUID_CELL_COUNT
 
 HALF_DESIGN_SHAPE = (20, 100, 100)
 """Shape of the non-redundant EngiBench design, axes ``(y, z, x)``."""
@@ -157,15 +156,6 @@ def xh_to_half_design(xh_values: npt.NDArray) -> npt.NDArray[np.float32]:
     """Extract the 200,000 design cells of a native ``xh`` list as a float32 half-design."""
     xh = _validate_xh_values(xh_values)
     return np.ascontiguousarray(xh[NATIVE_DESIGN_INDEX], dtype=np.float32)
-
-
-def half_design_to_xh(design: npt.NDArray, template_values: npt.NDArray) -> npt.NDArray[np.float64]:
-    """Place a half-design into native order; all 64,000 fixed cells come from the template."""
-    half = validate_half_design(design)
-    check_fixed_cells(template_values)
-    xh = _validate_xh_values(template_values).copy()
-    xh[NATIVE_DESIGN_INDEX.reshape(-1)] = half.reshape(-1).astype(np.float64)
-    return xh
 
 
 def half_to_full(design: npt.NDArray) -> npt.NDArray[np.float32]:

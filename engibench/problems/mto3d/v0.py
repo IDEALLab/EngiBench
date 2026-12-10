@@ -30,6 +30,7 @@ from engibench.problems.mto3d.model.design_io import DESIGN_CELL_COUNT
 from engibench.problems.mto3d.model.design_io import FLUID_CELL_COUNT
 from engibench.problems.mto3d.model.design_io import HALF_DESIGN_SHAPE
 from engibench.problems.mto3d.model.design_io import half_to_full
+from engibench.problems.mto3d.model.design_io import validate_half_design
 from engibench.problems.mto3d.model.design_io import XH_CELL_COUNT
 from engibench.problems.mto3d.model.runner import DECOMPOSITIONS
 from engibench.problems.mto3d.model.runner import DEFAULT_FROZEN_NS_MAX_ITER
@@ -274,7 +275,11 @@ class MTO3D(Problem[npt.NDArray]):
             self._dataset = dataset
 
     def reset(self, seed: int | None = None) -> None:
-        """Reset the EngiBench random-number generator."""
+        """Reset the EngiBench random-number generator.
+
+        Required by the shared problem suite, which checks that every problem
+        declares `reset` on its own class rather than inheriting it.
+        """
         super().reset(seed)
 
     def simulate_verbose(self, design: npt.NDArray, config: dict[str, Any] | None = None) -> MTO3DSimulationResult:
@@ -438,14 +443,7 @@ class MTO3D(Problem[npt.NDArray]):
 
     @staticmethod
     def _coerce_design(design: npt.NDArray) -> npt.NDArray[np.float32]:
-        density = np.asarray(design, dtype=np.float32)
-        if density.shape != HALF_DESIGN_SHAPE:
-            raise ValueError(f"MTO3D design must have shape {HALF_DESIGN_SHAPE}; got {density.shape}")
-        if not np.all(np.isfinite(density)):
-            raise ValueError("MTO3D design must contain only finite values")
-        if np.any((density < 0.0) | (density > 1.0)):
-            raise ValueError("MTO3D design values must lie in [0, 1]")
-        return np.ascontiguousarray(density)
+        return np.ascontiguousarray(validate_half_design(np.asarray(design, dtype=np.float32), name="MTO3D design"))
 
     @staticmethod
     def _runner_settings(config: Config) -> RunnerSettings:
