@@ -292,6 +292,14 @@ def test_check_constraints_warns_when_fluid_volume_exceeds_bound() -> None:
     assert "All-cell fluid fraction 1" in str(warnings)
 
 
+def test_dataset_values_are_reshaped_only_when_flat() -> None:
+    design = (np.arange(DESIGN_CELL_COUNT, dtype=np.float32) / DESIGN_CELL_COUNT).reshape(HALF_DESIGN_SHAPE)
+    np.testing.assert_array_equal(MTO2D.design_from_dataset_value(design.reshape(-1).tolist()), design)
+    np.testing.assert_array_equal(MTO2D.design_from_dataset_value(design), design)
+    with pytest.raises(ValueError, match="must have shape"):
+        MTO2D.design_from_dataset_value(design.T)
+
+
 def test_random_design_uses_injected_dataset_and_reset() -> None:
     first = np.full(HALF_DESIGN_SHAPE, 0.2, dtype=np.float32)
     second = np.full(HALF_DESIGN_SHAPE, 0.8, dtype=np.float32)
