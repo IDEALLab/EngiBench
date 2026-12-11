@@ -259,9 +259,9 @@ class Photonics2D(Photonics2D_v0):
         """
         del kwargs
         conditions = self._setup_simulation(config)
-        if starting_point is None:
-            starting_point = self.dataset_starting_design()
-        self._check_design(starting_point, config)
+        # A local with a plain array type, so the type checker knows it is never None below.
+        rho_start: npt.NDArray = self.dataset_starting_design() if starting_point is None else starting_point
+        self._check_design(rho_start, config)
 
         print("Optimizing Photonics2D (v1) under the following conditions:")
         pprint.pp(conditions)
@@ -282,14 +282,14 @@ class Photonics2D(Photonics2D_v0):
         history: list[OptiStep] = []
 
         # --- Step 0: run the starting point AS-IS (no projection) == simulate(starting_point) ---
-        epsr0 = design_to_epsr(starting_point, bg_rho, design_region, epsr_min, epsr_max)
+        epsr0 = design_to_epsr(rho_start, bg_rho, design_region, epsr_min, epsr_max)
         ez1, ez2, source1, source2, probe1, probe2 = self._run_fdfd(epsr0)
         # Sources/probes live in the fixed waveguides; compute once and reuse for all steps.
         self._source1, self._source2 = source1, source2
         self._probe1, self._probe2 = probe1, probe2
         obj0 = float(
             self._objective_from_fields(
-                ez1=ez1, ez2=ez2, probe1=probe1, probe2=probe2, rho_phys=starting_point, penalty_weight=penalty_weight
+                ez1=ez1, ez2=ez2, probe1=probe1, probe2=probe2, rho_phys=rho_start, penalty_weight=penalty_weight
             )
         )
         history.append(OptiStep(obj_values=np.array([obj0], dtype=np.float64), step=0))
@@ -317,11 +317,11 @@ class Photonics2D(Photonics2D_v0):
         objective_grad = jacobian(objective, mode="reverse")
 
         # --- Explicit Adam ascent (maximization), rho clipped to [0, 1] each step ---
-        rho = starting_point.flatten().astype(np.float64)
+        rho = rho_start.flatten().astype(np.float64)
         m = np.zeros_like(rho)
         v = np.zeros_like(rho)
         beta1, beta2, eps = 0.9, 0.999, 1e-8
-        returned_design = starting_point.astype(self.design_space.dtype)
+        returned_design = rho_start.astype(self.design_space.dtype)
 
         for t in range(1, n_steps + 1):
             # Quadratic ramp from initial_beta (t=0) to max_beta (t=n_steps).
