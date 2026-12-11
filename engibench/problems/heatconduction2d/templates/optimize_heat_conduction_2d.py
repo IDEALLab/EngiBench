@@ -20,6 +20,7 @@ from fenics import inner
 from fenics import MPI
 from fenics import SubDomain
 from fenics import TestFunction
+from fenics import vertex_to_dof_map
 from fenics import XDMFFile
 from fenics_adjoint import assemble
 from fenics_adjoint import Constant
@@ -34,6 +35,7 @@ from fenics_adjoint import ReducedFunctional
 from fenics_adjoint import solve
 from fenics_adjoint import UnitSquareMesh
 import numpy as np
+from pyadjoint.enlisting import Enlist
 from pyadjoint.reduced_functional_numpy import set_local
 
 from engibench.utils.cli import cast_argv
@@ -160,7 +162,43 @@ J = assemble(f * T * dx + alpha * inner(grad(a), grad(a)) * dx)
 
 # Define control object for optimization
 m = Control(a)
-Jhat = ReducedFunctional(J, m)
+
+# -------------------------------
+# Record the Optimization Trajectory
+# -------------------------------
+# IPOPT asks for the gradient at every design it visits, so each request is
+# recorded: the objective there, the design, and the gradient of the objective
+# with respect to the design, one value per design variable. Nothing extra is
+# solved. The design variables are the control's values at the mesh vertices,
+# and both fields are stored as images in the layout of the design this script
+# reads and returns, so a step can be compared with a design element by element.
+v2d = vertex_to_dof_map(A)
+# The image cell of every mesh vertex. A vertex coordinate divided by the grid
+# spacing can land a hair under a whole number, so it is rounded to the nearest
+# one rather than cut off, which would send some vertices to a neighbor's cell.
+vertex_cells = np.rint(mesh.coordinates().reshape((-1, 2)) / h).astype(int)
+gradient_requests: list[tuple[float, np.ndarray, np.ndarray]] = []
+
+
+def to_image(function):
+    """Vertex values of a function on the control space, laid out like the returned design."""
+    values = np.zeros((NN + 1, NN + 1))
+    values[vertex_cells[:, 0], vertex_cells[:, 1]] = function.vector().get_local()[v2d]
+    return values
+
+
+def record_gradient_request(objective, gradient, design):
+    """Keep the objective, design and gradient of one gradient request.
+
+    pyadjoint passes one gradient and one design per control, and there is one
+    control. The gradient is handed back unchanged, because pyadjoint uses what
+    this callback returns.
+    """
+    gradient_requests.append((float(objective), to_image(Enlist(design)[0]), to_image(Enlist(gradient)[0])))
+    return gradient
+
+
+Jhat = ReducedFunctional(J, m, derivative_cb_post=record_gradient_request)
 J_CONTROL = Control(J)
 # Define optimization bounds
 lb, ub = 0.0, 1.0
@@ -244,7 +282,28 @@ xdmf_filename = XDMFFile(MPI.comm_world, os.path.join(output_dir, f"final_soluti
 xdmf_filename.write(a_opt)
 print("v={vol_f}")
 print("w={width}")
+# Each iteration in the log is matched to the gradient request made at its
+# design. IPOPT may ask for a gradient at a trial design it then rejects, so the
+# requests are walked in order and the ones whose objective is not the logged one
+# are skipped. The log prints eight significant digits.
+step_designs = []
+step_sensitivities = []
+next_request = 0
+for logged_objective in objective_values:
+    while not np.isclose(gradient_requests[next_request][0], logged_objective, rtol=1e-6, atol=0.0):
+        next_request += 1
+    _, step_design, step_sensitivity = gradient_requests[next_request]
+    step_designs.append(step_design)
+    step_sensitivities.append(step_sensitivity)
+    next_request += 1
+
 # `[:, None]` to make the output array 2D:
-np.savez(output_path, design=RES_OPTults, OptiStep=np.array(objective_values)[:, None])
+np.savez(
+    output_path,
+    design=RES_OPTults,
+    OptiStep=np.array(objective_values)[:, None],
+    x=np.array(step_designs),
+    x_sensitivities=np.array(step_sensitivities),
+)
 for f in glob.glob("/home/fenics/shared/templates/RES_OPT/TEMP*"):
     os.remove(f)
