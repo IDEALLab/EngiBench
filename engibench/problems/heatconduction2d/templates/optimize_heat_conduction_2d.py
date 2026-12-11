@@ -177,7 +177,7 @@ v2d = vertex_to_dof_map(A)
 # spacing can land a hair under a whole number, so it is rounded to the nearest
 # one rather than cut off, which would send some vertices to a neighbor's cell.
 vertex_cells = np.rint(mesh.coordinates().reshape((-1, 2)) / h).astype(int)
-gradient_requests = []
+gradient_requests: list[tuple[float, np.ndarray, np.ndarray]] = []
 
 
 def to_image(function):
