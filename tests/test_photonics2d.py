@@ -181,3 +181,44 @@ def test_dataset_row_reproduces_its_own_objective() -> None:
         design = np.asarray(row["optimal_design"], dtype=float)
         got = float(problem.simulate(design, config=conditions)[0])
         assert got == pytest.approx(row["total_overlap"], rel=1e-6)
+
+
+# --------------------------------------------------------------------- cold start
+
+
+def test_dataset_starting_design_is_the_first_noise_field_of_a_new_problem(problem: Photonics2D) -> None:
+    """The dataset was optimized from `random_design(noise=0.001)` on a problem newly built with seed 0."""
+    drawn_on_a_new_problem, _ = Photonics2D(num_elems_x=NUM_X, num_elems_y=NUM_Y).random_design(noise=0.001)
+    np.testing.assert_array_equal(problem.dataset_starting_design(), drawn_on_a_new_problem)
+    # The problem's own seed plays no part.
+    built_with_another_seed = Photonics2D(num_elems_x=NUM_X, num_elems_y=NUM_Y, seed=7)
+    np.testing.assert_array_equal(built_with_another_seed.dataset_starting_design(), drawn_on_a_new_problem)
+
+
+def test_dataset_starting_design_leaves_the_problems_generator_alone() -> None:
+    """Asking for it twice gives the same field and does not change what the problem draws next."""
+    undisturbed = Photonics2D(num_elems_x=NUM_X, num_elems_y=NUM_Y, seed=3)
+    next_draw_expected, _ = undisturbed.random_design(noise=0.001)
+
+    problem = Photonics2D(num_elems_x=NUM_X, num_elems_y=NUM_Y, seed=3)
+    first = problem.dataset_starting_design()
+    second = problem.dataset_starting_design()
+    next_draw, _ = problem.random_design(noise=0.001)
+
+    np.testing.assert_array_equal(first, second)
+    np.testing.assert_array_equal(next_draw, next_draw_expected)
+
+
+def test_optimize_without_a_start_begins_at_the_dataset_starting_design(
+    problem: Photonics2D, start_design: np.ndarray, optimized: tuple
+) -> None:
+    """`start_design` is the first noise field of a seed-0 problem, so `optimized` is the run to match."""
+    np.testing.assert_array_equal(problem.dataset_starting_design(), start_design)
+    expected_design, expected_history = optimized
+
+    design, history = problem.optimize(config={"num_optimization_steps": NUM_STEPS})
+
+    np.testing.assert_allclose(design, expected_design, rtol=0, atol=TOL)
+    np.testing.assert_allclose(
+        [step.obj_values[0] for step in history], [step.obj_values[0] for step in expected_history], rtol=TOL
+    )

@@ -185,8 +185,11 @@ class Problem(Generic[DesignType]):
 
         This is optional and will probably be implemented only for some problems.
 
+        A problem may let `starting_point` default to `None`. It then starts from its own default
+        design, described in that problem's documentation.
+
         Args:
-            starting_point (DesignType): The starting point for the optimization.
+            starting_point (DesignType): The starting point for the optimization. Some problems also accept `None`.
             config (dict): A dictionary with configuration (e.g., boundary conditions, filenames) for the optimization.
 
         Returns:

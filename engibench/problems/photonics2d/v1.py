@@ -210,8 +210,31 @@ class Photonics2D(Photonics2D_v0):
 
     # ------------------------------------------------------------------ optimize
 
+    def dataset_starting_design(self) -> npt.NDArray:
+        """The starting design every row of the dataset was optimized from.
+
+        A density of 0.5 in the design region plus Gaussian noise of scale 0.001, drawn from a
+        fresh generator seeded with 0. It is the first ``random_design(noise=0.001)`` of a problem
+        built with the default ``seed=0``, which is how the dataset was generated. The dataset is
+        on a 120 x 120 grid. On another grid this is the same recipe at that size.
+
+        The problem's own seed plays no part, and its generator is put back afterwards. The field
+        is therefore the same on every call and on every instance, and asking for it does not
+        change what the problem draws next.
+
+        Returns:
+            The starting density ``rho`` (float32, shape num_elems_x, num_elems_y).
+        """
+        own_generator = self.np_random
+        self.np_random = np.random.default_rng(0)
+        try:
+            design, _ = self.random_design(noise=0.001)
+        finally:
+            self.np_random = own_generator
+        return design
+
     def optimize(  # noqa: PLR0915
-        self, starting_point: npt.NDArray, config: dict[str, Any] | None = None, **kwargs: Any
+        self, starting_point: npt.NDArray | None = None, config: dict[str, Any] | None = None, **kwargs: Any
     ) -> tuple[npt.NDArray, list[OptiStep]]:
         """Optimize ``rho`` from ``starting_point`` with an explicit Adam loop + beta continuation.
 
@@ -222,7 +245,10 @@ class Photonics2D(Photonics2D_v0):
         ``simulate`` reproduces ``history[-1]``.
 
         Args:
-            starting_point: The starting density ``rho`` (shape num_elems_x, num_elems_y).
+            starting_point: The starting density ``rho`` (shape num_elems_x, num_elems_y). When
+                omitted, the run starts from ``dataset_starting_design()``, the field every
+                dataset design was optimized from. That field does not depend on the problem's
+                seed, so two runs without a starting point are identical.
             config: Optional overrides (``num_optimization_steps``, ``step_size``, ``penalty_weight``,
                 ``initial_beta``, ``max_beta``, ``eta``, ``save_frame_interval``, ...).
             **kwargs: Ignored.
@@ -233,6 +259,8 @@ class Photonics2D(Photonics2D_v0):
         """
         del kwargs
         conditions = self._setup_simulation(config)
+        if starting_point is None:
+            starting_point = self.dataset_starting_design()
         self._check_design(starting_point, config)
 
         print("Optimizing Photonics2D (v1) under the following conditions:")
