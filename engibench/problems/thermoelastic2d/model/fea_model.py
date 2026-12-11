@@ -167,6 +167,7 @@ class FeaModel:
                     - 'force_elements_y' (np.ndarray): NxN binary array encoding the location of loaded elements in the y direction.
                     - 'heatsink_elements' (np.ndarray): NxN binary array encoding the location of heatsink elements.
                     - 'weight' (float, optional): Weighting factor between structural and thermal objectives.
+                    - 'rmin' (float): Radius of the sensitivity filter.
             x_init (Optional[np.ndarray]): Initial design variable array. If None, the design is generated
                 using the get_initial_design method.
 
@@ -199,7 +200,7 @@ class FeaModel:
 
         # 2. Parameters
         penal = 3  # Penalty term
-        rmin = 1.5  # Filter's radius
+        rmin = bcs["rmin"]  # Filter's radius
         e = 1.0  # Modulus of elasticity
         nu = 0.3  # Poisson's ratio
         k = 1.0  # Conductivity

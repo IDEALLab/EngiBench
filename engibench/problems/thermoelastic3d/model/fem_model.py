@@ -224,7 +224,7 @@ class FeaModel3D:
 
         # 2. Parameters
         penal = bcs.get("penal", 3.0)  # SIMP Penalty
-        rmin = bcs.get("rmin", 1.1)  # Minimum feature size
+        rmin = bcs["rmin"]  # Minimum feature size
         e = 1.0  # Young's modulus
         nu = 0.3  # Poisson's ratio
         k = 1.0  # Thermal conductivity
