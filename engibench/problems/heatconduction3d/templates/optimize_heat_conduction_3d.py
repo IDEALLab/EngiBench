@@ -224,8 +224,13 @@ problem = MinimizationProblem(Jhat, bounds=(lb, ub), constraints=VolumeConstrain
 # Define filename for IPOPT log
 log_filename = os.path.join(output_dir, f"solution_V={vol_f}_w={width}.txt")
 # Set optimization solver parameters
+# Stop when the design has converged or the step limit is reached, and for no
+# other reason. The solver also has a looser "acceptable" test, which ends a run
+# once 15 steps in a row are under acceptable_tol. Setting acceptable_tol equal
+# to tol switches that test off, because the strict test is always met first.
 solver_params = {
-    "acceptable_tol": 1.0e-100,
+    "tol": 1.0e-8,
+    "acceptable_tol": 1.0e-8,
     "maximum_iterations": max_iter,
     "file_print_level": 5,
     "output_file": log_filename,
