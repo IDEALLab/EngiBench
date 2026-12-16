@@ -1,4 +1,14 @@
-"""The heat solvers must read every pixel of the design they are given.
+"""The heat solvers must score exactly the design they are given.
+
+Three things are checked.
+
+1. Every pixel is read from where it belongs. This is explained below.
+2. `simulate` scores the design as given. It once started the optimizer for zero
+   steps and reported that objective. The optimizer first moves every value at
+   least 0.01 away from the limits 0 and 1, so a design of full material and a
+   design at 0.999 were both scored as 0.99 and came out identical.
+3. `optimize` and `simulate` agree. The last objective `optimize` reports is the
+   objective `simulate` gives for the design `optimize` returns.
 
 The solver scripts find the pixel of a mesh vertex by dividing its coordinate by
 the grid spacing. That division can land just under a whole number. With 10
@@ -63,3 +73,25 @@ def test_simulate_3d_reads_every_voxel(axis: int) -> None:
     objective_after_the_change = problem.simulate(changed)[0]
 
     assert objective_after_the_change != pytest.approx(objective, rel=1e-6)
+
+
+@pytest.mark.parametrize("problem_class", [HeatConduction2D, HeatConduction3D])
+def test_simulate_scores_the_design_as_given(problem_class: type) -> None:
+    """Full material and material at 0.999 are different designs and must get different objectives."""
+    problem = problem_class(seed=0, resolution=RESOLUTION, volfrac=VOLFRAC)
+    full_material = np.ones(problem.design_space.shape)
+
+    objective = problem.simulate(full_material)[0]
+    objective_just_below_full = problem.simulate(0.999 * full_material)[0]
+
+    assert objective_just_below_full != pytest.approx(objective, rel=1e-4)
+
+
+@pytest.mark.parametrize("problem_class", [HeatConduction2D, HeatConduction3D])
+def test_optimize_and_simulate_agree(problem_class: type) -> None:
+    """The objective optimize reports last is the objective simulate gives for the returned design."""
+    problem = problem_class(seed=0, resolution=RESOLUTION, volfrac=VOLFRAC)
+
+    design, history = problem.optimize(config={"max_iter": 5})
+
+    assert problem.simulate(design)[0] == pytest.approx(np.ravel(history[-1].obj_values)[0], rel=1e-6)

@@ -14,24 +14,17 @@ from fenics import dx
 from fenics import FunctionSpace
 from fenics import grad
 from fenics import inner
-from fenics import MPI
 from fenics import SubDomain
 from fenics import TestFunction
 from fenics import XDMFFile
 from fenics_adjoint import assemble
 from fenics_adjoint import Constant
-from fenics_adjoint import Control
 from fenics_adjoint import DirichletBC
 from fenics_adjoint import Function
-from fenics_adjoint import InequalityConstraint
 from fenics_adjoint import interpolate
-from fenics_adjoint import IPOPTSolver
-from fenics_adjoint import MinimizationProblem
-from fenics_adjoint import ReducedFunctional
 from fenics_adjoint import solve
 from fenics_adjoint import UnitSquareMesh
 import numpy as np
-from pyadjoint.reduced_functional_numpy import set_local
 
 from engibench.utils.cli import cast_argv
 from engibench.utils.cli import np_array_from_stdin
@@ -158,53 +151,6 @@ T = forward(a)
 # Define optimization objective function (cost function)
 J = assemble(f * T * dx + alpha * inner(grad(a), grad(a)) * dx)
 
-# Define control object for optimization
-m = Control(a)
-Jhat = ReducedFunctional(J, m)
-J_CONTROL = Control(J)
-# Define optimization bounds
-lb, ub = 0.0, 1.0
-
-
-# Volume Constraint
-class VolumeConstraint(InequalityConstraint):
-    """Constraint to maintain volume fraction."""
-
-    # ruff: noqa: N803
-    def __init__(self, V):
-        self.V = float(V)
-        self.smass = assemble(TestFunction(A) * Constant(1) * dx)
-        self.tmpvec = Function(A)
-
-    def function(self, m):
-        """Compute volume constraint value."""
-        set_local(self.tmpvec, m)
-        integral = self.smass.inner(self.tmpvec.vector())
-        return [self.V - integral] if MPI.rank(MPI.comm_world) == 0 else []
-
-    def jacobian(self, _m):
-        """Compute Jacobian of volume constraint."""
-        return [-self.smass]
-
-    def output_workspace(self):
-        """Return an object like the output of c(m) for calculations."""
-        return [0.0]
-
-    def length(self):
-        """Return number of constraint components (1)."""
-        return 1
-
-
-# Define optimization problem
-problem = MinimizationProblem(Jhat, bounds=(lb, ub), constraints=VolumeConstraint(vol_f))
-
-# Set optimization solver parameters
-solver_params = {"acceptable_tol": 1.0e-3, "maximum_iterations": 0}
-solver = IPOPTSolver(problem, parameters=solver_params)
-
-# Solve optimization problem
-a_opt = solver.solve()
-
 # -------------------------------
 # Store and Save Results
 # -------------------------------
@@ -212,11 +158,11 @@ a_opt = solver.solve()
 # Save optimized design
 mesh_output = UnitSquareMesh(NN, NN)
 V_output = FunctionSpace(mesh_output, "CG", 1)
-sol_output = a_opt
+sol_output = a
 
 # Save optimized control to XDMF file
 output_xdmf = XDMFFile(os.path.join(output_dir, f"RES_SIM/SIM_solution_v={vol_f}_w={width}.xdmf"))
-output_xdmf.write(a_opt)
+output_xdmf.write(a)
 
 # Save discrete results as numpy array
 results = np.zeros(((NN + 1) ** 2, 5))
@@ -228,7 +174,7 @@ for xs in x_values:
         results[ind, 1] = ys
         results[ind, 2] = vol_f
         results[ind, 3] = width
-        results[ind, 4] = a_opt(xs, ys)
+        results[ind, 4] = a(xs, ys)
         ind += 1
 
 # Save results as numpy file
@@ -237,7 +183,9 @@ np.save(output_npy, results)
 
 # Save performance metric
 with open(output_path, "w") as f:
-    f.write(f"{J_CONTROL.tape_value():.14f}")
+    # The objective of the design exactly as it was given. No solver is started,
+    # because a solver would first move the design away from its limits of 0 and 1.
+    f.write(repr(float(J)))
 
 # Clean up temporary files
 for f in glob.glob("/home/fenics/shared/templates/RES_SIM/TEMP*"):
