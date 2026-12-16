@@ -179,7 +179,7 @@ class FeaModel3D:
         x = self.get_initial_design(volfrac, nelx, nely, nelz) if x_init is None else x_init.copy()
 
         penal = bcs.get("penal", 3.0)
-        rmin = bcs.get("rmin", 1.1)
+        rmin = bcs["rmin"]
         e = 1.0
         nu = 0.3
         change = 1.0
