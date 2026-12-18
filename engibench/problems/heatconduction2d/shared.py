@@ -31,6 +31,13 @@ def run_container_script(
     jit_cache = Path(os.environ.get("SCRATCH") or Path.home(), ".cache", "engibench", "dijitso")
     jit_cache.mkdir(parents=True, exist_ok=True)
 
+    # The image's math library, OpenBLAS, picks its code path from the processor it finds. The
+    # image is from March 2024. On Intel Xeon 6 processors the path it picks makes the linear
+    # solve return NaN, and the solver then reports that it did not converge. Haswell is a fixed
+    # path that gives the same result on every processor tried. It needs AVX2, which x86-64
+    # processors have had since 2013. Set OPENBLAS_CORETYPE on the host to choose another.
+    openblas_code_path = os.environ.get("OPENBLAS_CORETYPE", "Haswell")
+
     container.run(
         command=[
             "python3",
@@ -45,7 +52,7 @@ def run_container_script(
             (cli_module_path, "/home/fenics/shared/templates/engibench/utils/cli.py"),
             (str(jit_cache), "/home/fenics/.cache/dijitso"),
         ],
-        env={"DIJITSO_CACHE_DIR": "/home/fenics/.cache/dijitso"},
+        env={"DIJITSO_CACHE_DIR": "/home/fenics/.cache/dijitso", "OPENBLAS_CORETYPE": openblas_code_path},
         stdin=stdin,
     )
     return output_path

@@ -46,15 +46,34 @@ jobs:
       with:
         python-version: ${{ matrix.python-version }}
 
-    - name: Install ngspice
-      shell: powershell
+    - name: Set up MSYS2
+      uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+      with:
+        msystem: UCRT64
+        install: mingw-w64-ucrt-x86_64-gcc make patch bison flex
+
+    - name: Build patched ngspice 44.2
+      shell: msys2 {0}
       run: |
-        curl.exe -L -o ngspice.7z "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/old-releases/45.2/ngspice-45.2_64.7z"
-
-        7z x ngspice.7z -o"C:\Program Files"
-
-        Remove-Item ngspice.7z
-        "C:\Program Files\Spice64\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+        set -euo pipefail
+        patch_file="$PWD/scripts/ngspice-44.2-pwl-fmod.patch"
+        work_dir=$(mktemp -d)
+        cd "$work_dir"
+        curl --fail --location --retry 3 --output ngspice-44.2.tar.gz \
+          https://sourceforge.net/projects/ngspice/files/ng-spice-rework/old-releases/44.2/ngspice-44.2.tar.gz/download
+        echo 'e7dadfb7bd5474fd22409c1e5a67acdec19f77e597df68e17c5549bc1390d7fd  ngspice-44.2.tar.gz' | sha256sum --check
+        tar -xzf ngspice-44.2.tar.gz
+        cd ngspice-44.2
+        patch -f -F 0 -p1 < "$patch_file"
+        prefix="$(cygpath -u "$RUNNER_TEMP")/ngspice-44.2-pwl"
+        CFLAGS="-O2 -std=gnu17" ./configure --prefix="$prefix" \
+          --enable-relpath --without-x --with-readline=no --with-fftw3=no \
+          --disable-openmp --disable-xspice --disable-osdi
+        make -j"$(nproc)"
+        make install
+        "$prefix/bin/ngspice.exe" --version
+        printf 'NGSPICE_PATH=%s\n' "$(cygpath -w "$prefix/bin/ngspice.exe")" >> "$(cygpath -u "$GITHUB_ENV")"
+        cygpath -w "$MINGW_PREFIX/bin" >> "$(cygpath -u "$GITHUB_PATH")"
 
     - name: Install dependencies
       run: |
@@ -79,18 +98,18 @@ jobs:
       uses: actions/setup-python@v6
       with:
         python-version: ${{ matrix.python-version }}
-    - name: Cache ngspice 44.2
+    - name: Cache patched ngspice 44.2
       id: cache-ngspice
       uses: actions/cache@v5
       with:
-        path: ~/.cache/engibench/ngspice-44.2
-        key: ngspice-44.2-${{ runner.os }}-${{ runner.arch }}-v1
-    - name: Build ngspice 44.2
+        path: ~/.cache/engibench/ngspice-44.2-pwl
+        key: ngspice-44.2-pwl-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install_ngspice_macos.sh', 'scripts/ngspice-44.2-pwl-fmod.patch') }}
+    - name: Build patched ngspice 44.2
       if: steps.cache-ngspice.outputs.cache-hit != 'true'
-      run: scripts/install_ngspice_macos.sh "$HOME/.cache/engibench/ngspice-44.2"
+      run: scripts/install_ngspice_macos.sh "$HOME/.cache/engibench/ngspice-44.2-pwl" scripts/ngspice-44.2-pwl-fmod.patch
     - name: Configure ngspice
       run: |
-        NGSPICE="$HOME/.cache/engibench/ngspice-44.2/bin/ngspice"
+        NGSPICE="$HOME/.cache/engibench/ngspice-44.2-pwl/bin/ngspice"
         echo "NGSPICE_PATH=$NGSPICE" >> "$GITHUB_ENV"
         "$NGSPICE" --version
     - name: Install dependencies

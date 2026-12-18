@@ -1,0 +1,27 @@
+--- a/src/spicelib/devices/vsrc/vsrcload.c
++++ b/src/spicelib/devices/vsrc/vsrcload.c
+@@ -336,7 +336,10 @@
+                                 period = end_time -
+                                     here->VSRCcoeffs[here->VSRCrBreakpt];
+                                 time -= here->VSRCcoeffs[here->VSRCrBreakpt];
+-                                time -= period * floor(time / period);
++                                /* Keep the phase within the PWL interval even
++                                 * when separate multiply/subtract rounding
++                                 * would put it just beyond the final point. */
++                                time = fmod(time, period);
+                                 time += here->VSRCcoeffs[here->VSRCrBreakpt];
+                             } else {
+                                 value =
+--- a/src/spicelib/devices/vsrc/vsrcacct.c
++++ b/src/spicelib/devices/vsrc/vsrcacct.c
+@@ -183,7 +183,9 @@
+                                         here->VSRCcoeffs[here->VSRCrBreakpt];
+                                     time -=
+                                         here->VSRCcoeffs[here->VSRCrBreakpt];
+-                                    time -= period * floor(time / period);
++                                    /* Use the same bounded phase reduction as
++                                     * the repeating PWL source evaluation. */
++                                    time = fmod(time, period);
+                                     time +=
+                                         here->VSRCcoeffs[here->VSRCrBreakpt];
+                                 } else {

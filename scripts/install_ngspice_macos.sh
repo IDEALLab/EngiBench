@@ -7,8 +7,12 @@ readonly SHA256="e7dadfb7bd5474fd22409c1e5a67acdec19f77e597df68e17c5549bc1390d7f
 readonly URL="https://sourceforge.net/projects/ngspice/files/ng-spice-rework/old-releases/${VERSION}/ngspice-${VERSION}.tar.gz/download"
 readonly PREFIX="${1:-${HOME}/.local/ngspice-${VERSION}}"
 readonly EXECUTABLE="${PREFIX}/bin/ngspice"
+patch_file="${2:-}"
+if [[ -n "${patch_file}" ]]; then
+    patch_file="$(realpath "${patch_file}")"
+fi
 
-if [[ -x "${EXECUTABLE}" ]] \
+if [[ -z "${patch_file}" && -x "${EXECUTABLE}" ]] \
     && lipo -archs "${EXECUTABLE}" | grep -qw "x86_64" \
     && "${EXECUTABLE}" --version 2>&1 | grep -q "ngspice-${VERSION}"; then
     echo "ngspice ${VERSION} is already installed at ${PREFIX}"
@@ -41,6 +45,9 @@ echo "${SHA256}  ${archive}" | shasum -a 256 --check
 tar -xzf "${archive}" -C "${work_dir}"
 
 cd "${work_dir}/ngspice-${VERSION}"
+if [[ -n "${patch_file}" ]]; then
+    patch -f -F 0 -p1 < "${patch_file}"
+fi
 CXXFLAGS="-Wno-invalid-specialization" "${build_command[@]}" ./configure \
     --prefix="${PREFIX}" \
     --enable-relpath \
