@@ -40,8 +40,8 @@ RUNTIME_MARKER = ".engibench-mto3d-runtime-version"
 FROZEN_STATUS_FILE = "frozen_status.txt"
 """Full-precision record written by a frozen evaluation (``updateDesign no``)."""
 
-FROZEN_STATUS_KEYS = ("mean_temperature", "power_dissipation", "volume_residual", "elapsed_clock_time")
-"""Values ``MTO3D.simulate`` reads from :data:`FROZEN_STATUS_FILE`; a file without one of them is an error."""
+FROZEN_STATUS_KEYS = ("ns_converged", "mean_temperature", "power_dissipation", "volume_residual", "elapsed_clock_time")
+"""Values the runner and ``MTO3D.simulate`` read from :data:`FROZEN_STATUS_FILE`; a file without one of them is an error."""
 
 LEGACY_NS_MAX_ITER = 150
 """SIMPLE passes per optimization iteration in the published campaigns (``NSmaxIter``)."""
@@ -545,14 +545,14 @@ class MTO3DRunner:
                 "frozen-evaluation patch."
             ) from error
         status = {key: float(value) for key, value in (line.split(None, 1) for line in lines if line.strip())}
-        if status.get("ns_converged") != 1.0:
+        missing = [key for key in FROZEN_STATUS_KEYS if key not in status]
+        if missing:
+            raise ValueError(f"{FROZEN_STATUS_FILE} is missing {', '.join(missing)}")
+        if status["ns_converged"] != 1.0:
             raise ValueError(
                 f"Frozen evaluation did not converge the flow within {settings.frozen_ns_max_iter} SIMPLE passes "
                 f"(initial residuals U={status.get('initial_residual_U')}, p={status.get('initial_residual_p')})"
             )
-        missing = [key for key in FROZEN_STATUS_KEYS if key not in status]
-        if missing:
-            raise ValueError(f"{FROZEN_STATUS_FILE} is missing {', '.join(missing)}")
         return status
 
     @staticmethod

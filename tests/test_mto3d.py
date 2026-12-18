@@ -338,6 +338,8 @@ def test_nominal_inlet_when_rounding_disabled(tmp_path: Path) -> None:
         (_fake_solver(converged=False, frozen_rows=1), "did not converge the flow"),
         # every reported value comes from the solver's own record, never from a substitute
         (_fake_solver(omit_status_key="elapsed_clock_time"), "is missing elapsed_clock_time"),
+        # a record without the convergence flag is incomplete, not an unconverged flow
+        (_fake_solver(omit_status_key="ns_converged"), "is missing ns_converged"),
         (_fake_solver(log_energy_solve=False), "records no energy solve"),
     ],
 )
