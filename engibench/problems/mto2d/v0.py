@@ -355,9 +355,13 @@ class MTO2D(Problem[npt.NDArray]):
 
     @staticmethod
     def design_from_dataset_value(value: Any) -> npt.NDArray[np.float32]:
-        """Convert a native or flattened dataset value to the design space."""
+        """Convert a native or flattened dataset value to the design space.
+
+        Only one-dimensional values are reshaped, so a transposed array raises instead of being
+        silently scrambled.
+        """
         design = np.asarray(value, dtype=np.float32)
-        if design.shape != HALF_DESIGN_SHAPE and design.size == int(np.prod(HALF_DESIGN_SHAPE)):
+        if design.ndim == 1 and design.size == int(np.prod(HALF_DESIGN_SHAPE)):
             design = design.reshape(HALF_DESIGN_SHAPE)
         return MTO2D._coerce_design(design)
 
