@@ -52,25 +52,31 @@ jobs:
         msystem: UCRT64
         install: mingw-w64-ucrt-x86_64-gcc make patch bison flex
 
-    - name: Build patched ngspice 44.2
+    - name: Fingerprint MSYS2 packages
+      id: msys2-packages
       shell: msys2 {0}
       run: |
         set -euo pipefail
-        patch_file="$PWD/scripts/ngspice-44.2-pwl-fmod.patch"
-        work_dir=$(mktemp -d)
-        cd "$work_dir"
-        curl --fail --location --retry 3 --output ngspice-44.2.tar.gz \
-          https://sourceforge.net/projects/ngspice/files/ng-spice-rework/old-releases/44.2/ngspice-44.2.tar.gz/download
-        echo 'e7dadfb7bd5474fd22409c1e5a67acdec19f77e597df68e17c5549bc1390d7fd  ngspice-44.2.tar.gz' | sha256sum --check
-        tar -xzf ngspice-44.2.tar.gz
-        cd ngspice-44.2
-        patch -f -F 0 -p1 < "$patch_file"
+        fingerprint=$(pacman -Q | sha256sum | cut -d ' ' -f 1)
+        printf 'fingerprint=%s\n' "$fingerprint" >> "$(cygpath -u "$GITHUB_OUTPUT")"
+
+    - name: Cache patched ngspice 44.2
+      id: cache-ngspice
+      uses: actions/cache@v5
+      with:
+        path: ${{ runner.temp }}/ngspice-44.2-pwl
+        key: ngspice-44.2-pwl-${{ runner.os }}-${{ runner.arch }}-${{ steps.msys2-packages.outputs.fingerprint }}-${{ hashFiles('scripts/install_ngspice_windows.sh', 'scripts/ngspice-44.2-pwl-fmod.patch') }}
+
+    - name: Build patched ngspice 44.2
+      if: steps.cache-ngspice.outputs.cache-hit != 'true'
+      shell: msys2 {0}
+      run: bash scripts/install_ngspice_windows.sh "$RUNNER_TEMP/ngspice-44.2-pwl"
+
+    - name: Configure ngspice
+      shell: msys2 {0}
+      run: |
+        set -euo pipefail
         prefix="$(cygpath -u "$RUNNER_TEMP")/ngspice-44.2-pwl"
-        CFLAGS="-O2 -std=gnu17" ./configure --prefix="$prefix" \
-          --enable-relpath --without-x --with-readline=no --with-fftw3=no \
-          --disable-openmp --disable-xspice --disable-osdi
-        make -j"$(nproc)"
-        make install
         "$prefix/bin/ngspice.exe" --version
         printf 'NGSPICE_PATH=%s\n' "$(cygpath -w "$prefix/bin/ngspice.exe")" >> "$(cygpath -u "$GITHUB_ENV")"
         cygpath -w "$MINGW_PREFIX/bin" >> "$(cygpath -u "$GITHUB_PATH")"

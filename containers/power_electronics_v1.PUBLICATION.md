@@ -66,7 +66,7 @@ independently checked validation circuit, run `"$solver_dir/check-ngspice"`.
 | ngspice 44.2 source archive | `e7dadfb7bd5474fd22409c1e5a67acdec19f77e597df68e17c5549bc1390d7fd` |
 
 The shared library uses GCC 12.2, `-O2 -march=x86-64-v3 -ffp-contract=off`,
-the [repeating PWL fix](./ngspice-44.2-pwl-fmod.patch) and an
+the [repeating PWL fix](../scripts/ngspice-44.2-pwl-fmod.patch) and an
 [experimental change to the transient time step](./ngspice-44.2-representable-step-experimental.patch)
 that integrates over the interval represented by successive timestamps.
 The runscript uses that library through the ngspice shared API. It uses

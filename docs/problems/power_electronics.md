@@ -102,12 +102,15 @@ For interactive use, install ngspice separately from the Python package:
 
 - Linux: install your distribution's `ngspice` package (for example,
   `sudo apt-get install ngspice` on Ubuntu).
-- macOS: build the CI-tested ngspice 44.2 binary with
-  `scripts/install_ngspice_macos.sh /path/to/install` and set `NGSPICE_PATH` to
+- macOS: build the patched ngspice 44.2 binary with
+  `scripts/install_ngspice_macos.sh /path/to/install scripts/ngspice-44.2-pwl-fmod.patch` and set `NGSPICE_PATH` to
   its `bin/ngspice` executable. On Apple Silicon this installer builds an
   x86_64 binary for Rosetta 2.
-- Windows: install [ngspice 45.2](https://sourceforge.net/projects/ngspice/files/ng-spice-rework/old-releases/45.2/)
-  and put `ngspice.exe` on `PATH`, or point `NGSPICE_PATH` to it.
+- Windows: the CI builds patched ngspice 44.2 in MSYS2 (UCRT64) using
+  [`scripts/install_ngspice_windows.sh`](source:scripts/install_ngspice_windows.sh).
+  Point `NGSPICE_PATH` to the installed `bin/ngspice.exe` and include the MSYS2
+  UCRT64 bin directory on `PATH`. The previously tested ngspice 45.2 Windows
+  binary can stall during a v1 transient simulation.
 
 `PowerElectronics(ngspice_path=...)` takes precedence over `NGSPICE_PATH`,
 which takes precedence over `PATH`. The wrapper accepts ngspice major versions

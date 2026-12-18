@@ -9,9 +9,9 @@ definitions, and reproducible dataset-generation command are in
 
 ## Installation of ngSpice
 ### 1. Windows
-Download NGSpice from https://sourceforge.net/projects/ngspice/files/ng-spice-rework/45.2/.
-
-Make sure `ngspice.exe` is located either at `C:/Program Files/Spice64/bin/ngspice.exe` or at `C:/Program Files (x86)/ngspice/bin/ngspice.exe`.
+Use the [patched ngspice 44.2 build](../../../docs/problems/power_electronics.md#simulator)
+from the CI's MSYS2 UCRT64 environment. The stock Windows ngspice 45.2 binary
+can stall during a v1 simulation.
 
 ### 2. Ubuntu
 ``` bash
@@ -29,8 +29,8 @@ EngiBench supports ngspice versions 42 through 45. Current Homebrew releases
 may be newer, so you can build the pinned CI version instead:
 
 ```bash
-scripts/install_ngspice_macos.sh "$HOME/.local/ngspice-44.2"
-export NGSPICE_PATH="$HOME/.local/ngspice-44.2/bin/ngspice"
+scripts/install_ngspice_macos.sh "$HOME/.local/ngspice-44.2-pwl" scripts/ngspice-44.2-pwl-fmod.patch
+export NGSPICE_PATH="$HOME/.local/ngspice-44.2-pwl/bin/ngspice"
 ```
 
 The installer builds the x86_64 binary used by the macOS test reference. On
@@ -115,7 +115,7 @@ There is no condition for this problem.
 
 ### Simulator
 The simulator is ngSpice circuit simulator. You can download it based on your operating system:
-- Windows: https://sourceforge.net/projects/ngspice/files/ng-spice-rework/44.2/
+- Windows: use `scripts/install_ngspice_windows.sh` in MSYS2 UCRT64
 - macOS: use `scripts/install_ngspice_macos.sh` and set `NGSPICE_PATH`
 - Linux: `sudo apt-get install ngspice`
 
