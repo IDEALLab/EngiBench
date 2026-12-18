@@ -144,19 +144,22 @@ class ThermoElastic2D(Problem[npt.NDArray]):
         return SimulationResult(np.array([results["structural_compliance"], results["thermal_compliance"]]))
 
     def optimize(
-        self, starting_point: npt.NDArray, config: dict[str, Any] | None = None
+        self, starting_point: npt.NDArray | None = None, config: dict[str, Any] | None = None
     ) -> tuple[np.ndarray, list[OptiStep]]:
-        """Optimizes a topology for the current problem. Note that an appropriate starting_point for the optimization is defined by a uniform material distribution equal to the volume fraction constraint.
+        """Optimizes a topology for the current problem.
 
         Args:
-            starting_point (np.ndarray): The starting point for the optimization.
+            starting_point (np.ndarray or None): The design to begin the optimization from. When omitted, the run starts from uniform material: every element set to `volfrac`.
             config (dict): A dictionary with configuration (e.g., boundary conditions, filenames) for the optimization.
 
         Returns:
             Tuple[np.ndarray, dict]: The optimized design and its performance.
         """
         boundary_dict = dataclasses.asdict(self.conditions)
-        boundary_dict.update({k: v for k, v in (config or {}).items() if k in boundary_dict})
+        for key, value in (config or {}).items():
+            if key in boundary_dict:
+                # A dataset row stores the element masks as lists, as in `simulate`.
+                boundary_dict[key] = np.array(value) if isinstance(value, list) else value
         max_iter = (config or {}).get("max_iter", self.Config.max_iter)
         results = FeaModel(plot=False, eval_only=False, max_iter=max_iter).run(boundary_dict, x_init=starting_point)
         design = np.array(results["design"]).astype(np.float32)
