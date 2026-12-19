@@ -24,6 +24,10 @@ echo "40816f203b7e1c68ae37f4d9353bd302486d77988b98733c021f1ff71f48ae02  power-el
 The OCI manifest digest identifies the registry manifest; the SIF SHA-256
 identifies the exact file used to generate the dataset. The `v1.0.0` tag is a
 convenience reference, while the digest-pinned form is the reproducible input.
+Apptainer can also pull a standard OCI image using `docker://`, which
+converts it to SIF. The `oras://` pull retrieves the archived SIF itself,
+preserving its exact file checksum. See the
+[Apptainer registry documentation](https://apptainer.org/docs/user/latest/registry.html).
 
 The registry artifact has two OCI referrers: an SPDX SBOM and a provenance
 bundle containing the definition file, checksums, package manifests, installed
@@ -44,17 +48,24 @@ a repeating control signal crossed its period boundary. Use the corrected
 image for new PowerElectronics simulations. The digests above record which
 image generated the existing release.
 
-On an Euler x86-64-v3 compute node with Apptainer:
+On an Euler x86-64-v3 compute node with Apptainer, run the following from a
+directory containing your generated PowerElectronics netlist (`INPUT.net`).
 
 ```bash
 solver_dir=/cluster/work/fuge/engibench-power-electronics/ngspice-44.2-pe-7357d9c2
-bash containers/run_power_electronics_v1_corrected.sh \
-  "$solver_dir/candidate.sif" INPUT.net NEW_OUTPUT.json
+image="$solver_dir/candidate.sif"
+input=$(realpath -e INPUT.net) &&
+output_dir=$(mktemp -d "/cluster/scratch/$USER/pe-v1.XXXXXXXX") &&
+printf '%s  %s\n' '7357d9c2f7733a772d7f0d39b3b955647bb8685ad2dffde3c7105de77a7b827b' "$image" | sha256sum --check &&
+apptainer run --cleanenv --containall --no-home --no-mount cwd \
+  --bind "$input:/input.net:ro" --bind "$output_dir:/measure" --pwd /tmp \
+  "$image" /input.net /measure/result.json &&
+printf 'Result: %s/result.json\n' "$output_dir"
 ```
 
-Run this from the EngiBench checkout with a generated PowerElectronics
-netlist and a writable output directory. The launcher verifies the SIF
-checksum, then calls its runscript with the input mounted read-only.
+The command verifies the SIF checksum before calling its runscript, mounts
+the input read-only and creates a fresh directory in your Euler scratch for
+the result.
 The output contains the completion status, signed mean voltage, peak-to-peak
 voltage, gain error and relative ripple when available. To replay the
 independently checked validation circuit, run `"$solver_dir/check-ngspice"`.

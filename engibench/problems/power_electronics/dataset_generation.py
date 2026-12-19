@@ -128,17 +128,15 @@ def validate_backend(
     allow_noncanonical_backend: bool,
 ) -> bool:
     """Fail before simulation unless the backend matches the frozen canonical identity."""
-    mismatches = []
-    if simulator_version != CANONICAL_NGSPICE_VERSION:
-        mismatches.append(f"ngspice version {simulator_version!r} != {CANONICAL_NGSPICE_VERSION!r}")
-    if simulator_system != CANONICAL_PLATFORM_SYSTEM:
-        mismatches.append(f"platform system {simulator_system!r} != {CANONICAL_PLATFORM_SYSTEM!r}")
+    checks = [
+        ("ngspice version", simulator_version, CANONICAL_NGSPICE_VERSION),
+        ("platform system", simulator_system, CANONICAL_PLATFORM_SYSTEM),
+        ("ngspice SHA-256", simulator_sha256, CANONICAL_NGSPICE_SHA256),
+        ("container SHA-256", container_identity.sha256, CANONICAL_CONTAINER_SHA256),
+    ]
+    mismatches = [f"{item} {actual!r} != {expected!r}" for item, actual, expected in checks if actual != expected]
     if simulator_machine.lower() not in CANONICAL_PLATFORM_MACHINES:
         mismatches.append(f"platform machine {simulator_machine!r} is not x86_64")
-    if simulator_sha256 != CANONICAL_NGSPICE_SHA256:
-        mismatches.append(f"ngspice SHA-256 {simulator_sha256!r} != {CANONICAL_NGSPICE_SHA256!r}")
-    if container_identity.sha256 != CANONICAL_CONTAINER_SHA256:
-        mismatches.append(f"container SHA-256 {container_identity.sha256!r} != {CANONICAL_CONTAINER_SHA256!r}")
 
     if mismatches and not allow_noncanonical_backend:
         details = "\n- ".join(mismatches)
@@ -159,7 +157,7 @@ def select_indices(
         raise ValueError("row_count must be non-negative")
     if num_shards <= 0:
         raise ValueError("num_shards must be positive")
-    if not 0 <= shard_index < num_shards:
+    if shard_index not in range(num_shards):
         raise ValueError("shard_index must be in [0, num_shards)")
     if limit is not None and limit < 0:
         raise ValueError("limit must be non-negative")
@@ -227,31 +225,28 @@ def simulation_record(
     netlist_sha256: str,
 ) -> dict[str, Any]:
     """Build one successful or measurement-invalid output record."""
-    record = _base_record(
-        split=split,
-        source_index=source_index,
-        source_row=source_row,
-        git_state=git_state,
-        source_revision=source_revision,
-        simulator_identity=result.simulator_identity,
-        container_identity=container_identity,
-        netlist_sha256=netlist_sha256,
-    )
-    record.update(
-        {
-            "output_voltage_mean": _nullable_float(result.output_voltage_mean),
-            "output_voltage_peak_to_peak": _nullable_float(result.output_voltage_peak_to_peak),
-            "dc_gain": _nullable_float(result.dc_gain),
-            "dc_gain_error": _nullable_float(result.dc_gain_error),
-            "relative_voltage_ripple": _nullable_float(result.relative_voltage_ripple),
-            "simulation_valid": result.simulation_valid,
-            "objectives_valid": result.objectives_valid,
-            "simulation_status": result.status,
-            "error_type": None,
-            "error_message": None,
-        }
-    )
-    return record
+    return {
+        **_base_record(
+            split=split,
+            source_index=source_index,
+            source_row=source_row,
+            git_state=git_state,
+            source_revision=source_revision,
+            simulator_identity=result.simulator_identity,
+            container_identity=container_identity,
+            netlist_sha256=netlist_sha256,
+        ),
+        "output_voltage_mean": _nullable_float(result.output_voltage_mean),
+        "output_voltage_peak_to_peak": _nullable_float(result.output_voltage_peak_to_peak),
+        "dc_gain": _nullable_float(result.dc_gain),
+        "dc_gain_error": _nullable_float(result.dc_gain_error),
+        "relative_voltage_ripple": _nullable_float(result.relative_voltage_ripple),
+        "simulation_valid": result.simulation_valid,
+        "objectives_valid": result.objectives_valid,
+        "simulation_status": result.status,
+        "error_type": None,
+        "error_message": None,
+    }
 
 
 def error_record(
@@ -267,31 +262,28 @@ def error_record(
     netlist_sha256: str,
 ) -> dict[str, Any]:
     """Build a row that preserves a simulator failure instead of dropping the design."""
-    record = _base_record(
-        split=split,
-        source_index=source_index,
-        source_row=source_row,
-        git_state=git_state,
-        source_revision=source_revision,
-        simulator_identity=simulator_identity,
-        container_identity=container_identity,
-        netlist_sha256=netlist_sha256,
-    )
-    record.update(
-        {
-            "output_voltage_mean": None,
-            "output_voltage_peak_to_peak": None,
-            "dc_gain": None,
-            "dc_gain_error": None,
-            "relative_voltage_ripple": None,
-            "simulation_valid": False,
-            "objectives_valid": False,
-            "simulation_status": "simulation_error",
-            "error_type": type(error).__name__,
-            "error_message": str(error),
-        }
-    )
-    return record
+    return {
+        **_base_record(
+            split=split,
+            source_index=source_index,
+            source_row=source_row,
+            git_state=git_state,
+            source_revision=source_revision,
+            simulator_identity=simulator_identity,
+            container_identity=container_identity,
+            netlist_sha256=netlist_sha256,
+        ),
+        "output_voltage_mean": None,
+        "output_voltage_peak_to_peak": None,
+        "dc_gain": None,
+        "dc_gain_error": None,
+        "relative_voltage_ripple": None,
+        "simulation_valid": False,
+        "objectives_valid": False,
+        "simulation_status": "simulation_error",
+        "error_type": type(error).__name__,
+        "error_message": str(error),
+    }
 
 
 def _atomic_write_json(path: Path, value: Mapping[str, Any]) -> None:

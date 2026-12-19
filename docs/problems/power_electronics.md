@@ -123,9 +123,9 @@ results. See [ngspice bug #622](https://sourceforge.net/p/ngspice/bugs/622/)
 for a reported AArch64/x86_64 discrepancy on another circuit.
 
 For new transient simulations on Euler, use the separate corrected image
-and launcher in the [runtime record](source:containers/power_electronics_v1.PUBLICATION.md).
+and command in the [runtime record](source:containers/power_electronics_v1.PUBLICATION.md).
 It applies a fix for missed switch transitions in the runtime used to produce
-the published v1.0.0 labels. The launcher takes a generated netlist and returns
+the published v1.0.0 labels. The command takes a generated netlist and returns
 raw measurements and v1 objectives as JSON.
 
 ### Reproducing the v1 dataset
