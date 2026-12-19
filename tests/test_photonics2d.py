@@ -14,11 +14,13 @@ These tests use a small grid and few optimization steps to stay fast.
 
 import dataclasses
 
+import ceviche.modes
 import numpy as np
 import pytest
 
 from engibench.problems.photonics2d import Photonics2D
 from engibench.problems.photonics2d.backend import design_to_epsr
+from engibench.problems.photonics2d.backend import insert_mode
 from engibench.problems.photonics2d.backend import operator_proj
 from engibench.problems.photonics2d.backend import poly_ramp
 from engibench.problems.photonics2d.v0 import Photonics2D as Photonics2D_v0
@@ -181,3 +183,28 @@ def test_dataset_row_reproduces_its_own_objective() -> None:
         design = np.asarray(row["optimal_design"], dtype=float)
         got = float(problem.simulate(design, config=conditions)[0])
         assert got == pytest.approx(row["total_overlap"], rel=1e-6)
+
+
+# --------------------------------------------------------------------- determinism
+
+
+def test_insert_mode_is_repeatable(problem: Photonics2D, start_design: np.ndarray) -> None:
+    """Equal inputs give bitwise equal modes, and the mode is the one ceviche finds (up to phase)."""
+    problem.simulate(start_design)  # sets up the slices and frequencies
+    epsr = design_to_epsr(start_design, problem._bg_rho, problem._design_region, problem._epsr_min, problem._epsr_max)
+    args = (problem.omega1, problem._dl, problem._input_slice.x, problem._input_slice.y, epsr)
+
+    mode = insert_mode(*args)
+    for _ in range(3):
+        np.testing.assert_array_equal(insert_mode(*args), mode)
+
+    overlap = np.abs(np.vdot(ceviche.modes.insert_mode(*args), mode))
+    assert overlap == pytest.approx(1.0, abs=1e-9)
+
+
+def test_optimize_is_repeatable(problem: Photonics2D, start_design: np.ndarray, optimized: tuple) -> None:
+    """Two identical optimize runs return bitwise equal designs and histories."""
+    design, history = optimized
+    design_again, history_again = problem.optimize(start_design, config={"num_optimization_steps": NUM_STEPS})
+    np.testing.assert_array_equal(design_again, design)
+    assert [h.obj_values[0] for h in history_again] == [h.obj_values[0] for h in history]
