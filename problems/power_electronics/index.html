@@ -592,15 +592,23 @@
                 <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#motivation">Motivation</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#design-space">Design Space</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#objectives">Objectives</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#objectives">Objectives</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#v1">v1</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#v0-compatibility">v0 compatibility</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#conditions">Conditions</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#simulator">Simulator</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#simulator">Simulator</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#reproducing-the-v1-dataset">Reproducing the v1 dataset</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dataset">Dataset</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#v0">v0</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#fields">Fields</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#creation-method">Creation Method</a></li>
 </ul>
 </li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">v1</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#citation">Citation</a></li>
@@ -660,6 +668,19 @@ You can use this problem to train your regression model. You can also try to fin
 </tbody>
 </table>
 </div>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>For new work, use the v1 objectives and the
+<a class="reference external" href="https://github.com/IDEALLab/EngiBench/tree/main/containers/power_electronics_v1.PUBLICATION.md">corrected Euler solver</a>.
+The v1 Python class is available via
+<code class="docutils literal notranslate"><span class="pre">from</span> <span class="pre">engibench.problems.power_electronics.v1</span> <span class="pre">import</span> <span class="pre">PowerElectronics</span></code>.
+The plain <code class="docutils literal notranslate"><span class="pre">engibench.problems.power_electronics</span></code> import and problem registry
+still select v0 for compatibility. v0 has historical objective directions and
+labels whose original simulator environment is unknown; do not treat it as the
+corrected v1 benchmark. Interactive v1 simulations on a backend other than the
+published Linux x86_64/ngspice 44.2 binary warn because their numerical results
+may differ from the v1 labels.</p>
+</div>
 <section id="motivation">
 <h2>Motivation<a class="headerlink" href="#motivation" title="Link to this heading">#</a></h2>
 <p>Optimizing circuit parameters is a critical aspect of circuit design but remains challenging, particularly for power converter circuits that contain diodes and switches,
@@ -674,27 +695,58 @@ Despite this simplification, determining the optimal parameter values remains hi
 </section>
 <section id="design-space">
 <h2>Design Space<a class="headerlink" href="#design-space" title="Link to this heading">#</a></h2>
-<p>The design space for this problem is represented as a 10-dimensional bounded box, where each dimension corresponds to a specific circuit parameter. These parameters include values for capacitors, inductors, and a shared duty cycle for all switches. Each design can be expressed as a vector <strong>x</strong> of the form:</p>
+<p>The design space is a 20-dimensional bounded box. Its first ten entries are six
+capacitors, three inductors, and one shared duty cycle. The final ten entries
+are the two binary control levels for each of five switches. The v0 and v1
+datasets use the same designs and split membership.</p>
 <div class="math notranslate nohighlight">
-\[x = \begin{bmatrix} C_1,\dots,C_6,L_1,L_2,L_3,T_1 \end{bmatrix}^{\top} \in \mathcal{X},
+\[x = \begin{bmatrix} C_1,\dots,C_6,L_1,L_2,L_3,T_1,
+G_{1,1},\dots,G_{5,1},G_{1,2},\dots,G_{5,2} \end{bmatrix}^{\top} \in \mathcal{X},
 \quad
-\mathcal{X} = [1\text{e}{-6}, 2\text{e}{-5}]^6 \times [1\text{e}{-6}, 1\text{e}{-3}]^3 \times [0.1, 0.9]\]</div>
+\mathcal{X} = [1\text{e}{-6}, 2\text{e}{-5}]^6 \times [1\text{e}{-6}, 1\text{e}{-3}]^3
+\times [0.1, 0.9] \times \{0,1\}^{10}\]</div>
 <p>Here, <span class="math notranslate nohighlight">\(C_1,\dots,C_6\)</span> are the capacitance values (in Farads), <span class="math notranslate nohighlight">\(L_1,L_2,L_3\)</span> are the inductance values (in Henries), and <span class="math notranslate nohighlight">\(T_1\)</span> is the duty cycle shared across all 5 switches. The duty cycle <span class="math notranslate nohighlight">\(T_1\)</span> denotes the fraction of time during which the switches are in the “on” state and governs a periodic on-off pattern repeated at high frequency throughout the simulation.</p>
 </section>
 <section id="objectives">
 <h2>Objectives<a class="headerlink" href="#objectives" title="Link to this heading">#</a></h2>
-<p>The simulation outputs two scalar values: <em>DcGain</em> and <em>Voltage Ripple</em>. The former represents the ratio of load to input voltage and should ideally approximate a predefined constant, such as <span class="math notranslate nohighlight">\(0.25\)</span>, as closely as possible. Meanwhile, the latter quantifies the voltage fluctuation at the load.</p>
+<section id="v1">
+<h3>v1<a class="headerlink" href="#v1" title="Link to this heading">#</a></h3>
+<p>The simulator first retains two signed/raw physical measurements:</p>
+<ul class="simple">
+<li><p>the mean output voltage <span class="math notranslate nohighlight">\(\overline{V_{load}}\)</span>;</p></li>
+<li><p>the peak-to-peak output voltage <span class="math notranslate nohighlight">\(V_{pp}\)</span>.</p></li>
+</ul>
+<p>With <span class="math notranslate nohighlight">\(V_{source}=1000\)</span> V, v1 derives a signed DC gain and two minimization
+objectives:</p>
 <p><strong>DcGain objective:</strong></p>
 <div class="math notranslate nohighlight">
-\[\min_{\mathbf{x} \in \mathcal{X}} \; \bigg|\frac{\overline{V_{load}(t)}}{V_{source}} - 0.25\bigg|
+\[\operatorname{gain}(\mathbf{x}) = \frac{\overline{V_{load}(t)}}{V_{source}},
+\qquad
+\min_{\mathbf{x} \in \mathcal{X}} \; \big|\operatorname{gain}(\mathbf{x}) - 0.25\big|
 = \bigg|\frac{1}{V_{source}} \cdot \frac{1}{T} \sum_{i=1}^{N-1} \frac{V_{load}(t_{i+1}) + V_{load}(t_i)}{2} \cdot (t_{i+1} - t_i) - 0.25\bigg|\]</div>
 <p>where <span class="math notranslate nohighlight">\(\overline{V_{load}(t)}\)</span> is the average load voltage, <span class="math notranslate nohighlight">\(V_{source} = 1000\)</span> volts, and <span class="math notranslate nohighlight">\(T = t_N - t_1\)</span> is the simulation duration.</p>
 <p><strong>Voltage Ripple objective:</strong></p>
 <div class="math notranslate nohighlight">
-\[\min_{\mathbf{x} \in \mathcal{X}} \; \text{Voltage Ripple}
-= \frac{V_{pp}(t)}{\overline{V_{load}(t)}}
-= \frac{\max_{i \in [1, N]} V_{load}(t_i) - \min_{i \in [1, N]} V_{load}(t_i)}{\overline{V_{load}(t)}}\]</div>
-<p>where <span class="math notranslate nohighlight">\(V_{pp}\)</span> is the peak-to-peak load voltage calculated during transient analysis.</p>
+\[\min_{\mathbf{x} \in \mathcal{X}} \; \text{Relative Voltage Ripple}
+= \frac{V_{pp}(t)}{|\overline{V_{load}(t)}|}
+= \frac{\max_{i \in [1, N]} V_{load}(t_i) - \min_{i \in [1, N]} V_{load}(t_i)}{|\overline{V_{load}(t)}|}\]</div>
+<p>where <span class="math notranslate nohighlight">\(V_{pp}\)</span> is the peak-to-peak load voltage calculated during transient
+analysis. The absolute value appears only in the ripple denominator and the
+gain-error calculation; it does not discard the sign of the stored mean voltage
+or gain. A zero mean voltage makes relative ripple undefined, which is stored
+as a null objective with an explicit status instead of being silently replaced.</p>
+</section>
+<section id="v0-compatibility">
+<h3>v0 compatibility<a class="headerlink" href="#v0-compatibility" title="Link to this heading">#</a></h3>
+<p>v0 is intentionally unchanged. Its Python contract declares <code class="docutils literal notranslate"><span class="pre">DcGain</span></code> as a
+minimization objective and <code class="docutils literal notranslate"><span class="pre">Voltage_Ripple</span></code> as a maximization objective, while
+the older documentation described gain error and ripple minimization. Its
+netlist computes signed <code class="docutils literal notranslate"><span class="pre">Gain</span> <span class="pre">=</span> <span class="pre">Vo_mean</span> <span class="pre">/</span> <span class="pre">1000</span></code> and
+<code class="docutils literal notranslate"><span class="pre">Vpp_ratio</span> <span class="pre">=</span> <span class="pre">Vpp</span> <span class="pre">/</span> <span class="pre">Vo_mean</span></code>; the archived dataset-generation notebook then
+applied an absolute-value transformation before saving the published labels.
+These semantics are preserved for reproducibility, not recommended as the new
+objective definition.</p>
+</section>
 </section>
 <section id="conditions">
 <h2>Conditions<a class="headerlink" href="#conditions" title="Link to this heading">#</a></h2>
@@ -702,18 +754,78 @@ Despite this simplification, determining the optimal parameter values remains hi
 </section>
 <section id="simulator">
 <h2>Simulator<a class="headerlink" href="#simulator" title="Link to this heading">#</a></h2>
-<p>The simulator is ngSpice circuit simulator. You can download it based on your operating system:</p>
+<p>For interactive use, install ngspice separately from the Python package:</p>
 <ul class="simple">
-<li><p>Windows: <a class="reference external" href="https://sourceforge.net/projects/ngspice/files/ng-spice-rework/45.2/">https://sourceforge.net/projects/ngspice/files/ng-spice-rework/45.2/</a></p></li>
-<li><p>MacOS: <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">ngspice</span></code></p></li>
-<li><p>Linux: <code class="docutils literal notranslate"><span class="pre">sudo</span> <span class="pre">apt-get</span> <span class="pre">install</span> <span class="pre">ngspice</span></code></p></li>
+<li><p>Linux: install your distribution’s <code class="docutils literal notranslate"><span class="pre">ngspice</span></code> package (for example,
+<code class="docutils literal notranslate"><span class="pre">sudo</span> <span class="pre">apt-get</span> <span class="pre">install</span> <span class="pre">ngspice</span></code> on Ubuntu).</p></li>
+<li><p>macOS: build the patched ngspice 44.2 binary with
+<code class="docutils literal notranslate"><span class="pre">scripts/install_ngspice_macos.sh</span> <span class="pre">/path/to/install</span> <span class="pre">scripts/ngspice-44.2-pwl-fmod.patch</span></code> and set <code class="docutils literal notranslate"><span class="pre">NGSPICE_PATH</span></code> to
+its <code class="docutils literal notranslate"><span class="pre">bin/ngspice</span></code> executable. On Apple Silicon this installer builds an
+x86_64 binary for Rosetta 2.</p></li>
+<li><p>Windows: the CI builds patched ngspice 44.2 in MSYS2 (UCRT64) using
+<a class="reference external" href="https://github.com/IDEALLab/EngiBench/tree/main/scripts/install_ngspice_windows.sh"><code class="docutils literal notranslate"><span class="pre">scripts/install_ngspice_windows.sh</span></code></a>.
+Point <code class="docutils literal notranslate"><span class="pre">NGSPICE_PATH</span></code> to the installed <code class="docutils literal notranslate"><span class="pre">bin/ngspice.exe</span></code> and include the MSYS2
+UCRT64 bin directory on <code class="docutils literal notranslate"><span class="pre">PATH</span></code>. The previously tested ngspice 45.2 Windows
+binary can stall during a v1 transient simulation.</p></li>
 </ul>
+<p><code class="docutils literal notranslate"><span class="pre">PowerElectronics(ngspice_path=...)</span></code> takes precedence over <code class="docutils literal notranslate"><span class="pre">NGSPICE_PATH</span></code>,
+which takes precedence over <code class="docutils literal notranslate"><span class="pre">PATH</span></code>. The wrapper accepts ngspice major versions
+42 through 45 for interactive use. v0 warns once when created because its
+historical labels have unknown simulator provenance. v1 warns once for each
+noncanonical simulator identity; using a supported ngspice version does <strong>not</strong>
+guarantee matching the published v1 labels. In particular, an ordinary Ubuntu
+package or an ngspice 44.2 build for another architecture may give different
+results. See <a class="reference external" href="https://sourceforge.net/p/ngspice/bugs/622/">ngspice bug #622</a>
+for a reported AArch64/x86_64 discrepancy on another circuit.</p>
+<p>For new transient simulations on Euler, use the separate corrected image
+and command in the <a class="reference external" href="https://github.com/IDEALLab/EngiBench/tree/main/containers/power_electronics_v1.PUBLICATION.md">runtime record</a>.
+It applies a fix for missed switch transitions in the runtime used to produce
+the published v1.0.0 labels. The command takes a generated netlist and returns
+raw measurements and v1 objectives as JSON.</p>
+<section id="reproducing-the-v1-dataset">
+<h3>Reproducing the v1 dataset<a class="headerlink" href="#reproducing-the-v1-dataset" title="Link to this heading">#</a></h3>
+<p>The backend that produced v1.0.0 is ngspice 44.2 in a provenance-frozen Linux
+x86_64 Apptainer image. Dataset generation rejects a different ngspice version,
+operating system, CPU architecture, simulator checksum, or container checksum
+unless the caller explicitly selects the noncanonical development override.
+The image recipe is
+<a class="reference download internal" download="" href="../../_downloads/a2aa17902621488f7ce34f1dca43942e/power_electronics_v1.def"><span class="xref download myst"><code class="docutils literal notranslate"><span class="pre">containers/power_electronics_v1.def</span></code></span></a>;
+it records the amd64 base-image digest, the ngspice source archive checksum,
+and the Python package versions used by the generation entry point. Because
+Debian package repositories change over time, the recipe alone is not a claim
+of a byte-identical rebuild. The published SIF is the canonical runtime
+artifact. Its SHA-256 is
+<code class="docutils literal notranslate"><span class="pre">40816f203b7e1c68ae37f4d9353bd302486d77988b98733c021f1ff71f48ae02</span></code>,
+and its ngspice binary SHA-256 is
+<code class="docutils literal notranslate"><span class="pre">11a4334ee90509f5edfdceef541711a34a1943d26a14cf0928ac8d5947b72374</span></code>.
+Both fingerprints are enforced by every canonical shard; an arbitrary
+caller-provided fingerprint cannot redefine the canonical backend.</p>
+<p>The runtime publication also includes an SPDX SBOM, package manifests, the
+exact ngspice 44.2 source archive, and
+<a class="reference external" href="https://github.com/IDEALLab/EngiBench/tree/main/containers/power_electronics_v1.NOTICES.md"><code class="docutils literal notranslate"><span class="pre">third-party</span> <span class="pre">notices</span></code></a>.
+Pull and verification instructions, including the immutable OCI digest, are in
+the <a class="reference external" href="https://github.com/IDEALLab/EngiBench/tree/main/containers/power_electronics_v1.PUBLICATION.md"><code class="docutils literal notranslate"><span class="pre">runtime</span> <span class="pre">publication</span> <span class="pre">record</span></code></a>.</p>
+<p>This policy is narrower than the versions accepted by the interactive v0
+wrapper. It exists because transient results have differed materially across
+ngspice versions, builds, and CPU architectures.</p>
+</section>
 </section>
 <section id="dataset">
 <h2>Dataset<a class="headerlink" href="#dataset" title="Link to this heading">#</a></h2>
-<p>The dataset linked to this problem is hosted on the <a class="reference external" href="https://huggingface.co/datasets/IDEALLab/power_electronics">Hugging Face Datasets Hub</a>.</p>
 <section id="v0">
 <h3>v0<a class="headerlink" href="#v0" title="Link to this heading">#</a></h3>
+<p>The immutable source dataset is
+<a class="reference external" href="https://huggingface.co/datasets/IDEALLab/power_electronics_v0"><code class="docutils literal notranslate"><span class="pre">IDEALLab/power_electronics_v0</span></code></a>
+at revision <code class="docutils literal notranslate"><span class="pre">5c4adb2ec5cfc71794988b1297a7ff8ffe59daa5</span></code>. It contains 9,676
+training rows, 2,765 validation rows, and 1,383 test rows.</p>
+<p>The exact original runtime can no longer be confirmed. An archived generation
+notebook refers to a Windows <code class="docutils literal notranslate"><span class="pre">ngspice.exe</span></code> and an ngspice 36 manual, which is
+evidence for Windows/x86_64. On the other hand, a small reproduction with
+ngspice 44.2 on an ARM64 Mac is much closer to the published values than the
+corresponding ngspice 44.2 x86_64 run, which is evidence consistent with the
+dataset having been generated on ARM. Because the reproduction also changes
+the ngspice version, it cannot determine the original architecture. Treat the
+v0 architecture as unknown and retain both pieces of evidence.</p>
 <section id="fields">
 <h4>Fields<a class="headerlink" href="#fields" title="Link to this heading">#</a></h4>
 <p>The dataset contains 3 fields:</p>
@@ -722,6 +834,9 @@ Despite this simplification, determining the optimal parameter values remains hi
 <li><p><code class="docutils literal notranslate"><span class="pre">DcGain</span></code>: The ratio of load vs. input voltage.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">Voltage_Ripple</span></code>: The fluctuation of voltage on the load <code class="docutils literal notranslate"><span class="pre">R0</span></code>.</p></li>
 </ul>
+<p>The published <code class="docutils literal notranslate"><span class="pre">DcGain</span></code> and <code class="docutils literal notranslate"><span class="pre">Voltage_Ripple</span></code> values are absolute-valued outputs
+from the archived generation path. v0 has no complete simulator fingerprint in
+its stored metadata.</p>
 </section>
 <section id="creation-method">
 <h4>Creation Method<a class="headerlink" href="#creation-method" title="Link to this heading">#</a></h4>
@@ -733,6 +848,84 @@ Here are the 3 parts:</p>
 <li><p>Latin hypercube sample 4608 points in the 6 + 3 + 1 = 10 dimensional space. Each dimension is split into 10 intervals. Min and max values in each dimension will not be sampled.</p></li>
 </ol>
 </section>
+</section>
+<section id="id1">
+<h3>v1<a class="headerlink" href="#id1" title="Link to this heading">#</a></h3>
+<p>v1 re-simulates the exact v0 <code class="docutils literal notranslate"><span class="pre">initial_design</span></code> rows without changing their
+train/validation/test membership. Each output row retains:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">split</span></code>, <code class="docutils literal notranslate"><span class="pre">source_index</span></code>, and a SHA-256 identifier for the design;</p></li>
+<li><p>the original v0 labels for direct comparison;</p></li>
+<li><p>signed <code class="docutils literal notranslate"><span class="pre">output_voltage_mean</span></code> and signed <code class="docutils literal notranslate"><span class="pre">dc_gain</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">output_voltage_peak_to_peak</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">dc_gain_error</span></code> and <code class="docutils literal notranslate"><span class="pre">relative_voltage_ripple</span></code>;</p></li>
+<li><p>simulation/objective validity flags, a status, and any simulator error;</p></li>
+<li><p>the exact v0 dataset revision, EngiBench commit, ngspice version, and ngspice
+executable checksum.</p></li>
+</ul>
+<p>The audited dataset is published as
+<a class="reference external" href="https://huggingface.co/datasets/IDEALLab/power_electronics_v1"><code class="docutils literal notranslate"><span class="pre">IDEALLab/power_electronics_v1</span></code></a>
+at immutable tag
+<a class="reference external" href="https://huggingface.co/datasets/IDEALLab/power_electronics_v1/tree/v1.0.0"><code class="docutils literal notranslate"><span class="pre">v1.0.0</span></code></a>
+and commit <code class="docutils literal notranslate"><span class="pre">eefad7d727ea1e5bef5e1b7088dea20a9b0cd67f</span></code>. It contains all
+13,824 source rows in their original split membership. No values or rows were
+clipped, removed, or imputed. The two invalid training rows (source indices
+4,309 and 5,960) and one invalid validation row (source index 223) remain in
+the dataset with null measurements/objectives and explicit status fields.
+Consumers should retain those rows and mask them from objective losses.</p>
+<p><code class="docutils literal notranslate"><span class="pre">simulation_status</span></code> describes why objectives may be null. <code class="docutils literal notranslate"><span class="pre">null</span></code> here means a
+missing field in the dataset, not a clipped or imputed value:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Status</p></th>
+<th class="head"><p>Measurements and objectives</p></th>
+<th class="head"><p>Validity flags</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ok</span></code></p></td>
+<td><p>Signed measurements and both objectives are finite.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">simulation_valid=true</span></code>, <code class="docutils literal notranslate"><span class="pre">objectives_valid=true</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">invalid_measurements</span></code></p></td>
+<td><p>At least one raw measurement is non-finite or peak-to-peak voltage is negative. Non-finite measurements and derived objectives are null; other raw measurements may remain.</p></td>
+<td><p>Both false</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">undefined_relative_voltage_ripple</span></code></p></td>
+<td><p>Mean voltage is zero. Raw measurements, gain, and gain error remain; relative ripple is null.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">simulation_valid=true</span></code>, <code class="docutils literal notranslate"><span class="pre">objectives_valid=false</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">simulation_error</span></code></p></td>
+<td><p>Simulation raised an error. All measurements and objectives are null; <code class="docutils literal notranslate"><span class="pre">error_type</span></code> and <code class="docutils literal notranslate"><span class="pre">error_message</span></code> are populated.</p></td>
+<td><p>Both false</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>For an objective loss, use <code class="docutils literal notranslate"><span class="pre">objectives_valid</span></code> as the mask. Retain every source
+design and split row, including invalid rows, for auditing and reproducibility.</p>
+<p>For backward compatibility,
+<code class="docutils literal notranslate"><span class="pre">engibench.problems.power_electronics.PowerElectronics</span></code> continues to select
+v0. New code selects v1 explicitly with
+<code class="docutils literal notranslate"><span class="pre">from</span> <span class="pre">engibench.problems.power_electronics.v1</span> <span class="pre">import</span> <span class="pre">PowerElectronics</span></code>.</p>
+<p>Each atomically written JSONL shard has a companion manifest containing the
+selected source indices, Hugging Face dataset fingerprint, complete ngspice
+version banner, platform, container image checksum, output checksum, and status
+counts. The generator refuses dirty EngiBench code and an uncontainerized or
+noncanonical backend by default. Development overrides are explicit and must
+not be used for the published dataset.</p>
+<p>The generation entry point is:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>engibench.problems.power_electronics.dataset_generation<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--split<span class="w"> </span><span class="nb">test</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--indices<span class="w"> </span><span class="m">0</span>,1,2<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--output<span class="w"> </span>/path/to/results/test-pilot.jsonl<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--work-dir<span class="w"> </span>/path/to/work/test-pilot<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--ngspice-path<span class="w"> </span>/usr/local/bin/ngspice<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--container-image<span class="w"> </span>/path/to/power-electronics-v1.sif
+</pre></div>
+</div>
+<p>For a full run, use <code class="docutils literal notranslate"><span class="pre">--num-shards</span></code> and <code class="docutils literal notranslate"><span class="pre">--shard-index</span></code> for deterministic,
+non-overlapping source indices. Do not use <code class="docutils literal notranslate"><span class="pre">--limit</span></code> for the published run.</p>
 </section>
 </section>
 <section id="citation">
@@ -799,15 +992,23 @@ Here are the 3 parts:</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#motivation">Motivation</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#design-space">Design Space</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#objectives">Objectives</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#objectives">Objectives</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#v1">v1</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#v0-compatibility">v0 compatibility</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#conditions">Conditions</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#simulator">Simulator</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#simulator">Simulator</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#reproducing-the-v1-dataset">Reproducing the v1 dataset</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dataset">Dataset</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#v0">v0</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#fields">Fields</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#creation-method">Creation Method</a></li>
 </ul>
 </li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">v1</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#citation">Citation</a></li>
