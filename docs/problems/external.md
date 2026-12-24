@@ -30,3 +30,9 @@ While EngiBench provides and maintains several problems, there are also notable 
 
   A collection of EngiBench problems for designing boats. Integrates with an advanced simulation software and provides a variety of tasks. Built on top of [BoatSimulator](https://github.com/Example/Example).
 -->
+
+- [Parallel Plate](https://github.com/ruftyboy/fixed-flow-cold-plate/tree/v1.0.0/benchmark)
+
+  ![EngiBench version dependency](https://img.shields.io/badge/EngiBench-v0.3.0-blue)
+
+  Compare cold-plate designs under five loads using worst paired mean rise, peak rise and hydraulic power ratios. Check whether a ranking survives matched meshes and investigate an unresolved disagreement between inlet treatments. A [complete computer-assisted proof and numerical witnesses](https://github.com/ruftyboy/fixed-flow-cold-plate/tree/v1.0.0/verification) give continuum bounds for testing design claims.
