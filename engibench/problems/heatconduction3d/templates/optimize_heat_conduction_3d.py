@@ -75,7 +75,10 @@ mesh = UnitCubeMesh(NN, NN, NN)
 # Map image data to mesh vertices
 x = mesh.coordinates().reshape((-1, 3))
 h = 1.0 / NN
-ii, jj, kk = np.array(x[:, 0] / h, dtype=int), np.array(x[:, 1] / h, dtype=int), np.array(x[:, 2] / h, dtype=int)
+# Round to the nearest index. A coordinate divided by the spacing can land just
+# under a whole number, such as 28.999999999999996, and cutting off the fraction
+# would then read the neighboring voxel.
+ii, jj, kk = np.rint(x[:, 0] / h).astype(int), np.rint(x[:, 1] / h).astype(int), np.rint(x[:, 2] / h).astype(int)
 
 # Extract image values corresponding to mesh vertices
 image_values = image[ii, jj, kk]
