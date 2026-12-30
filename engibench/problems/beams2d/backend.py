@@ -221,7 +221,7 @@ def calc_sensitivity(design: npt.NDArray, st: State, cfg: dict[str, Any] | None 
     return np.array(ce)
 
 
-def edof_mat(nelx: int, nely: int) -> npt.NDArray[np.float64]:
+def edof_mat(nelx: int, nely: int) -> npt.NDArray[np.intp]:
     """Assemble the element degrees of freedom mapping matrix used in :class:`State`."""
     n1 = ((nely + 1) * np.arange(nelx)[:, None] + np.arange(nely)).ravel()
     n2 = n1 + nely + 1

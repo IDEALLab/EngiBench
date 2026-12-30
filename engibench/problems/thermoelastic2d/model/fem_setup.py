@@ -168,21 +168,11 @@ def fe_mthm_bc(  # noqa: PLR0915
     km_col = np.tile(edof8, 8)
     km_data = km_block.reshape(n_elements, 64)
 
-    # Flatten arrays for sparse assembly
-    km_row = km_row.ravel()
-    km_col = km_col.ravel()
-    km_data = km_data.ravel()
-
     # --- Assemble d_cthm contributions ---
     d_cthm_block = penalized[:, None, None] * c_ethm
     d_cthm_row = np.repeat(edof8, 4, axis=1)
     d_cthm_col = np.tile(edof4, 8)
     d_cthm_data = d_cthm_block.reshape(n_elements, 32)
-
-    # Flatten arrays for sparse assembly
-    d_cthm_row = d_cthm_row.ravel()
-    d_cthm_col = d_cthm_col.ravel()
-    d_cthm_data = d_cthm_data.ravel()
 
     # --- Assemble thermal force contributions ---
     uthe = uth[edof4]  # shape: (n_elements, 4)
@@ -193,8 +183,8 @@ def fe_mthm_bc(  # noqa: PLR0915
     feps = np.bincount(edof8.ravel(), weights=thermal.ravel(), minlength=ndofsm)
 
     # --- Create sparse matrices ---
-    km = coo_matrix((km_data, (km_row, km_col)), shape=(ndofsm, ndofsm))
-    d_cthm = coo_matrix((d_cthm_data, (d_cthm_row, d_cthm_col)), shape=(ndofsm, nn))
+    km = coo_matrix((km_data.ravel(), (km_row.ravel(), km_col.ravel())), shape=(ndofsm, ndofsm))
+    d_cthm = coo_matrix((d_cthm_data.ravel(), (d_cthm_row.ravel(), d_cthm_col.ravel())), shape=(ndofsm, nn))
 
     # ---------------------------
     # DEFINE LOADS
