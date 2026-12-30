@@ -1,7 +1,12 @@
 # PowerElectronics v1 runtime publication
 
-The Linux x86_64 runtime that generated dataset release `v1.0.0` is
-stored as a SIF artifact in GitHub Container Registry:
+We used the Linux x86_64 SIF tagged `v1.0.0` to generate the PowerElectronics
+dataset. To repeat that run, download the same SIF. For new simulations,
+use the [corrected solver on Euler](#corrected-solver-on-euler).
+
+## Download the original SIF
+
+The SIF is stored in GitHub Container Registry:
 
 ```text
 ghcr.io/ideallab/engibench-power-electronics-v1:v1.0.0
@@ -29,7 +34,25 @@ converts it to SIF. The `oras://` pull retrieves the archived SIF itself,
 preserving its exact file checksum. See the
 [Apptainer registry documentation](https://apptainer.org/docs/user/latest/registry.html).
 
-The registry artifact has two OCI referrers: an SPDX SBOM and a provenance
+## Download the source packages
+
+GitHub lists `v1.0.0-sources` as the latest version. It contains the Debian
+source packages, the sources for `certifi` and `tqdm`, and the GCC source
+package for the copy of `libquadmath` distributed with NumPy. Use ORAS to
+download these files into an empty directory.
+
+```bash
+oras pull ghcr.io/ideallab/engibench-power-electronics-v1:v1.0.0-sources
+```
+
+Extract the archive and check the Debian source files:
+
+```bash
+tar -xf debian-sources.tar &&
+sha256sum --check --quiet SHA256SUMS
+```
+
+The SIF has two OCI referrers: an SPDX SBOM and a provenance
 bundle containing the definition file, checksums, package manifests, installed
 license metadata, and the exact ngspice 44.2 source archive. See
 [`power_electronics_v1.NOTICES.md`](power_electronics_v1.NOTICES.md) for the
