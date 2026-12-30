@@ -210,8 +210,31 @@ class Photonics2D(Photonics2D_v0):
 
     # ------------------------------------------------------------------ optimize
 
+    def dataset_starting_design(self) -> npt.NDArray:
+        """The starting design every row of the dataset was optimized from.
+
+        A density of 0.5 in the design region plus Gaussian noise of scale 0.001, drawn from a
+        fresh generator seeded with 0. It is the first ``random_design(noise=0.001)`` of a problem
+        built with the default ``seed=0``, which is how the dataset was generated. The dataset is
+        on a 120 x 120 grid. On another grid this is the same recipe at that size.
+
+        The problem's own seed plays no part, and its generator is put back afterwards. The field
+        is therefore the same on every call and on every instance, and asking for it does not
+        change what the problem draws next.
+
+        Returns:
+            The starting density ``rho`` (float32, shape num_elems_x, num_elems_y).
+        """
+        own_generator = self.np_random
+        self.np_random = np.random.default_rng(0)
+        try:
+            design, _ = self.random_design(noise=0.001)
+        finally:
+            self.np_random = own_generator
+        return design
+
     def optimize(  # noqa: PLR0915
-        self, starting_point: npt.NDArray, config: dict[str, Any] | None = None, **kwargs: Any
+        self, starting_point: npt.NDArray | None = None, config: dict[str, Any] | None = None, **kwargs: Any
     ) -> tuple[npt.NDArray, list[OptiStep]]:
         """Optimize ``rho`` from ``starting_point`` with an explicit Adam loop + beta continuation.
 
@@ -222,7 +245,10 @@ class Photonics2D(Photonics2D_v0):
         ``simulate`` reproduces ``history[-1]``.
 
         Args:
-            starting_point: The starting density ``rho`` (shape num_elems_x, num_elems_y).
+            starting_point: The starting density ``rho`` (shape num_elems_x, num_elems_y). When
+                omitted, the run starts from ``dataset_starting_design()``, the field every
+                dataset design was optimized from. That field does not depend on the problem's
+                seed, so two runs without a starting point are identical.
             config: Optional overrides (``num_optimization_steps``, ``step_size``, ``penalty_weight``,
                 ``initial_beta``, ``max_beta``, ``eta``, ``save_frame_interval``, ...).
             **kwargs: Ignored.
@@ -233,7 +259,9 @@ class Photonics2D(Photonics2D_v0):
         """
         del kwargs
         conditions = self._setup_simulation(config)
-        self._check_design(starting_point, config)
+        # A local with a plain array type, so the type checker knows it is never None below.
+        rho_start: npt.NDArray = self.dataset_starting_design() if starting_point is None else starting_point
+        self._check_design(rho_start, config)
 
         print("Optimizing Photonics2D (v1) under the following conditions:")
         pprint.pp(conditions)
@@ -254,14 +282,14 @@ class Photonics2D(Photonics2D_v0):
         history: list[OptiStep] = []
 
         # --- Step 0: run the starting point AS-IS (no projection) == simulate(starting_point) ---
-        epsr0 = design_to_epsr(starting_point, bg_rho, design_region, epsr_min, epsr_max)
+        epsr0 = design_to_epsr(rho_start, bg_rho, design_region, epsr_min, epsr_max)
         ez1, ez2, source1, source2, probe1, probe2 = self._run_fdfd(epsr0)
         # Sources/probes live in the fixed waveguides; compute once and reuse for all steps.
         self._source1, self._source2 = source1, source2
         self._probe1, self._probe2 = probe1, probe2
         obj0 = float(
             self._objective_from_fields(
-                ez1=ez1, ez2=ez2, probe1=probe1, probe2=probe2, rho_phys=starting_point, penalty_weight=penalty_weight
+                ez1=ez1, ez2=ez2, probe1=probe1, probe2=probe2, rho_phys=rho_start, penalty_weight=penalty_weight
             )
         )
         history.append(OptiStep(obj_values=np.array([obj0], dtype=np.float64), step=0))
@@ -289,11 +317,11 @@ class Photonics2D(Photonics2D_v0):
         objective_grad = jacobian(objective, mode="reverse")
 
         # --- Explicit Adam ascent (maximization), rho clipped to [0, 1] each step ---
-        rho = starting_point.flatten().astype(np.float64)
+        rho = rho_start.flatten().astype(np.float64)
         m = np.zeros_like(rho)
         v = np.zeros_like(rho)
         beta1, beta2, eps = 0.9, 0.999, 1e-8
-        returned_design = starting_point.astype(self.design_space.dtype)
+        returned_design = rho_start.astype(self.design_space.dtype)
 
         for t in range(1, n_steps + 1):
             # Quadratic ramp from initial_beta (t=0) to max_beta (t=n_steps).
